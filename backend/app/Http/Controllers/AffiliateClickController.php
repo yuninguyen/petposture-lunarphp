@@ -13,6 +13,13 @@ use Lunar\Models\Product;
 
 class AffiliateClickController extends Controller
 {
+    /**
+     * User agents of crawlers that say what they are: they are redirected like anyone else but not counted. A bot that
+     * poses as a browser cannot be told apart here. "Cubot" is a phone maker, and the Facebook, Instagram and
+     * Pinterest in-app browsers are readers, so only their crawlers are matched.
+     */
+    private const SELF_DECLARED_BOT = '/(?<!cu)bot\b|crawl|spider|slurp|webindexer|facebookexternalhit|meta-external|mediapartners-google|google-inspectiontool|googleother/i';
+
     public function redirect(Request $request, Post $post, int $item): RedirectResponse
     {
         $comparisonItem = collect($post->getAllMeta()->get('comparison_items', []))
@@ -23,12 +30,14 @@ class AffiliateClickController extends Controller
 
         $network = AffiliateNetwork::where('slug', $comparisonItem['retailer'] ?? null)->first();
 
-        $post->clicks()->create([
-            'affiliate_network_id' => $network?->id,
-            'product_name' => $comparisonItem['product_name'] ?? null,
-            'target_url' => $comparisonItem['affiliate_url'],
-            'referrer' => $request->headers->get('referer'),
-        ]);
+        if (! $this->isSelfDeclaredBot($request)) {
+            $post->clicks()->create([
+                'affiliate_network_id' => $network?->id,
+                'product_name' => $comparisonItem['product_name'] ?? null,
+                'target_url' => $comparisonItem['affiliate_url'],
+                'referrer' => $request->headers->get('referer'),
+            ]);
+        }
 
         return redirect()->away($comparisonItem['affiliate_url']);
     }
@@ -55,14 +64,16 @@ class AffiliateClickController extends Controller
 
             $url = RetailerUrl::web($merchant->url);
 
-            AffiliateClick::create([
-                'post_id' => null,
-                'product_id' => $product->id,
-                'affiliate_network_id' => $merchant->network->id,
-                'product_name' => (string) $product->translateAttribute('name'),
-                'target_url' => $url,
-                'referrer' => $request->headers->get('referer'),
-            ]);
+            if (! $this->isSelfDeclaredBot($request)) {
+                AffiliateClick::create([
+                    'post_id' => null,
+                    'product_id' => $product->id,
+                    'affiliate_network_id' => $merchant->network->id,
+                    'product_name' => (string) $product->translateAttribute('name'),
+                    'target_url' => $url,
+                    'referrer' => $request->headers->get('referer'),
+                ]);
+            }
 
             return redirect()->away($url);
         }
@@ -83,15 +94,22 @@ class AffiliateClickController extends Controller
         $networkSlug = trim((string) $product->translateAttribute('affiliate_network_slug'));
         $network = $networkSlug === '' ? null : AffiliateNetwork::where('slug', $networkSlug)->first();
 
-        AffiliateClick::create([
-            'post_id' => null,
-            'product_id' => $product->id,
-            'affiliate_network_id' => $network?->id,
-            'product_name' => (string) $product->translateAttribute('name').($variantLabel !== '' ? " ({$variantLabel})" : ''),
-            'target_url' => $url,
-            'referrer' => $request->headers->get('referer'),
-        ]);
+        if (! $this->isSelfDeclaredBot($request)) {
+            AffiliateClick::create([
+                'post_id' => null,
+                'product_id' => $product->id,
+                'affiliate_network_id' => $network?->id,
+                'product_name' => (string) $product->translateAttribute('name').($variantLabel !== '' ? " ({$variantLabel})" : ''),
+                'target_url' => $url,
+                'referrer' => $request->headers->get('referer'),
+            ]);
+        }
 
         return redirect()->away($url);
+    }
+
+    private function isSelfDeclaredBot(Request $request): bool
+    {
+        return preg_match(self::SELF_DECLARED_BOT, (string) $request->userAgent()) === 1;
     }
 }

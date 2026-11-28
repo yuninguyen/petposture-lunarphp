@@ -111,6 +111,18 @@ describe('/go/pick/[slug]', () => {
         await Promise.all(pending);
     });
 
+    it('tells the backend which browser or bot is asking, on the first press and on the background count', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://www.chewy.com/x/dp/1' } }));
+        vi.stubGlobal('fetch', fetchMock);
+        const go = (agent: string) => GET(new Request('https://petposture.com/go/pick/kong-puppy', { headers: { 'user-agent': agent } }), { params: Promise.resolve({ slug: 'kong-puppy' }) });
+
+        await go('meta-webindexer/1.1');
+        await go('Mozilla/5.0 Chrome/145.0');
+        await Promise.all(pending);
+
+        expect(fetchMock.mock.calls.map(([, init]) => init.headers['user-agent'])).toEqual(['meta-webindexer/1.1', 'Mozilla/5.0 Chrome/145.0']);
+    });
+
     it('does not remember a failed answer, and a lost background count does not break the redirect', async () => {
         const failing = vi.fn().mockResolvedValue(new Response('nope', { status: 404 }));
         vi.stubGlobal('fetch', failing);

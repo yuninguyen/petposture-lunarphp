@@ -11,6 +11,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const headers: Record<string, string> = {};
     const referer = request.headers.get('referer');
     if (referer) headers.referer = referer;
+    // The backend does not count a crawler that says what it is, so it has to see who is really asking.
+    const userAgent = request.headers.get('user-agent');
+    if (userAgent) headers['user-agent'] = userAgent;
 
     // Only a numeric id is passed on: the backend falls back to the product's own link for any other value.
     // The button of one of the other stores asks for `merchant=<id>`. `retailer=second` is the older form of the same

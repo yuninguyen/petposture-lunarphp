@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\AffiliateNetwork;
+use App\Models\BlogCategory;
 use App\Models\PickMerchant;
+use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Lunar\FieldTypes\Text;
 use Lunar\Models\Language;
@@ -13,6 +15,7 @@ use Lunar\Models\ProductOptionValue;
 use Lunar\Models\ProductType;
 use Lunar\Models\ProductVariant;
 use Lunar\Models\TaxClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PickClickRedirectTest extends TestCase
@@ -259,6 +262,99 @@ class PickClickRedirectTest extends TestCase
         $this->get('/go/pick/necoichi-bowl?merchant=abc')->assertRedirect(self::CHEWY_URL);
         $this->get('/go/pick/necoichi-bowl?merchant=')->assertRedirect(self::CHEWY_URL);
         $this->get('/go/pick/necoichi-bowl')->assertRedirect(self::CHEWY_URL);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function selfDeclaredBots(): array
+    {
+        $chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
+
+        return [
+            'Meta indexer' => [$chrome.' (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))'],
+            'Googlebot' => ['Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
+            'Amazon search' => ['Mozilla/5.0 (compatible; Amzn-SearchBot/0.1) AppleWebKit/537.36'],
+            'Bingbot' => ['Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'],
+            'Facebook link preview' => ['facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'],
+            'Meta agent' => ['meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)'],
+            'Pinterest crawler' => ['Mozilla/5.0 (compatible; Pinterestbot/1.0; +https://www.pinterest.com/bot.html)'],
+            'a crawler' => ['SomeCompanyCrawler/2.0'],
+            'a spider' => ['Mozilla/5.0 (compatible; Bytespider; spider-feedback@bytedance.com)'],
+            'Google ads check' => ['Mediapartners-Google'],
+            'Google inspection tool' => ['Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)'],
+            'Yahoo' => ['Mozilla/5.0 (compatible; Yahoo! Slurp; http://help.yahoo.com/help/us/ysearch/slurp)'],
+        ];
+    }
+
+    /** @dataProvider selfDeclaredBots */
+    #[DataProvider('selfDeclaredBots')]
+    public function test_a_self_declared_bot_is_redirected_but_not_counted(string $userAgent): void
+    {
+        $this->network('chewy');
+        $this->network('petsmart');
+        $product = $this->pick();
+        $store = $this->store($product, 'petsmart', self::PETSMART_URL);
+
+        $this->get('/go/pick/necoichi-bowl', ['User-Agent' => $userAgent])->assertRedirect(self::CHEWY_URL);
+        $this->get("/go/pick/necoichi-bowl?merchant={$store->id}", ['User-Agent' => $userAgent])->assertRedirect(self::PETSMART_URL);
+
+        $this->assertDatabaseCount('affiliate_clicks', 0);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function realReaders(): array
+    {
+        return [
+            'desktop Chrome' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36'],
+            'iPhone Safari' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1'],
+            'Facebook app' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/500.0.0.0]'],
+            'Instagram app' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0.0.0'],
+            'Pinterest app' => ['Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 [Pinterest/Android]'],
+            'a Cubot phone' => ['Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36'],
+            'no browser name at all' => [''],
+        ];
+    }
+
+    /** @dataProvider realReaders */
+    #[DataProvider('realReaders')]
+    public function test_a_reader_is_still_counted(string $userAgent): void
+    {
+        $this->pick();
+
+        $this->get('/go/pick/necoichi-bowl', ['User-Agent' => $userAgent])->assertRedirect(self::CHEWY_URL);
+
+        $this->assertDatabaseCount('affiliate_clicks', 1);
+    }
+
+    public function test_a_comparison_table_link_counts_a_reader_but_not_a_bot(): void
+    {
+        $category = BlogCategory::create(['name' => 'Guides', 'slug' => 'guides']);
+        $post = Post::create([
+            'blog_category_id' => $category->id,
+            'type' => Post::TYPE_COMPARISON,
+            'title' => 'Bowls compared',
+            'slug' => 'bowls-compared',
+            'content' => '<p>content</p>',
+            'author' => 'Test Author',
+            'status' => 'published',
+            'published_at' => now(),
+        ]);
+        $post->setMeta('comparison_items', [['product_name' => 'Necoichi bowl', 'retailer' => 'chewy', 'affiliate_url' => self::CHEWY_URL]], 'json');
+        $post->save();
+
+        $this->get("/go/{$post->id}/0", ['User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'])
+            ->assertRedirect(self::CHEWY_URL);
+        $this->assertDatabaseCount('affiliate_clicks', 0);
+
+        $this->get("/go/{$post->id}/0", ['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/145.0.0.0 Safari/537.36'])
+            ->assertRedirect(self::CHEWY_URL);
+        $this->assertDatabaseCount('affiliate_clicks', 1);
+    }
+
+    public function test_the_api_host_asks_crawlers_to_stay_off_buy_links_and_nothing_else(): void
+    {
+        $lines = array_values(array_filter(array_map('trim', file(public_path('robots.txt')))));
+
+        $this->assertSame(['User-agent: *', 'Disallow: /go/'], $lines);
     }
 
     public function test_only_http_and_https_urls_are_followed(): void
