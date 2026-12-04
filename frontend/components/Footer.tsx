@@ -140,7 +140,7 @@ function FooterSection({ title, items, id, isOpen, onToggle, isCustomContent, wr
 
 export default function Footer() {
   const [openSection, setOpenSection] = useState<string | null>(null);
-  const { description, social } = useSettings();
+  const { description, social, amazonAssociate } = useSettings();
 
   const toggleSection = (section: string) => {
     setOpenSection(openSection === section ? null : section);
@@ -272,6 +272,11 @@ export default function Footer() {
               </div>
 
               <div className="pt-[10px] border-t border-white/10 w-full">
+                {amazonAssociate ? (
+                  <p className="text-xs text-white/70 font-normal tracking-wide mb-2">
+                    As an Amazon Associate I earn from qualifying purchases.
+                  </p>
+                ) : null}
                 <p className="text-xs text-white/70 font-normal tracking-wide">
                   Copyright {new Date().getFullYear()} © <span className="text-white/80 font-bold">PetPosture</span>. All rights reserved.
                 </p>

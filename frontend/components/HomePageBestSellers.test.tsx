@@ -11,7 +11,7 @@ import { PicksBlock } from './HomePage';
 const pick: ProductPick = {
     retailer: 'chewy',
     retailerName: 'Chewy',
-    goUrl: 'https://api.petposture.com/go/pick/harness',
+    url: 'https://retailer.example/harness',
     referencePrice: 25.99,
     priceCheckedDate: '2026-11-15',
     bestForBreeds: ['french-bulldog'],

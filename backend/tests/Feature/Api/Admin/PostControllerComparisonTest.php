@@ -144,6 +144,35 @@ class PostControllerComparisonTest extends TestCase
         $this->assertTrue($response->json('data.comparison.disclosure_shown'));
     }
 
+    public function test_saving_an_item_sent_back_as_stored_keeps_its_price_rating_and_checked_date(): void
+    {
+        $stored = [
+            'product_name' => 'Kept Item', 'retailer' => 'chewy', 'price_display' => '64.99', 'price_cents' => 6499, 'rating' => 4.5,
+            'affiliate_url' => 'https://www.chewy.com/dp/123',
+            'metadata' => ['source_url' => 'https://www.chewy.com/dp/123', 'checked_at' => '2026-09-13T10:30:00Z'],
+        ];
+        $post = Post::create([
+            'blog_category_id' => $this->category->id,
+            'title' => 'A Post', 'slug' => 'a-post', 'content' => '<p>x</p>',
+            'status' => 'draft', 'type' => Post::TYPE_COMPARISON,
+        ]);
+        $post->setMeta('comparison_items', [$this->comparisonItem($stored)], 'json');
+
+        // The editor no longer shows these figures, but it sends the item back with what is stored: nothing may change.
+        $this->putJson("/api/admin/posts/{$post->id}", $this->basePayload([
+            'slug' => 'a-post',
+            'type' => Post::TYPE_COMPARISON,
+            'comparison_items' => [$this->comparisonItem($stored)],
+        ]))->assertOk();
+
+        $item = $post->fresh()->getAllMeta()->get('comparison_items')[0];
+        $this->assertSame('64.99', $item['price_display']);
+        $this->assertSame(6499, $item['price_cents']);
+        $this->assertEquals(4.5, $item['rating']);
+        $this->assertSame('https://www.chewy.com/dp/123', $item['metadata']['source_url']);
+        $this->assertSame('2026-09-13T10:30:00Z', $item['metadata']['checked_at']);
+    }
+
     public function test_article_type_post_does_not_require_comparison_fields(): void
     {
         $this->postJson('/api/admin/posts', $this->basePayload(['type' => Post::TYPE_ARTICLE]))
@@ -198,10 +227,18 @@ class PostControllerComparisonTest extends TestCase
             ->assertJsonValidationErrors(['comparison_items.0.affiliate_url']);
     }
 
-    public function test_store_rejects_price_without_valid_provenance(): void
+    public function test_store_accepts_a_price_without_provenance_because_none_is_required(): void
+    {
+        $this->postJson('/api/admin/posts', $this->basePayload([
+            'slug' => 'provenance-'.Str::random(8),
+            'type' => Post::TYPE_COMPARISON,
+            'comparison_items' => [$this->comparisonItem(['metadata' => []])],
+        ]))->assertCreated();
+    }
+
+    public function test_store_rejects_malformed_provenance_when_it_is_sent(): void
     {
         foreach ([
-            ['metadata' => []],
             ['metadata' => ['source_url' => 'not-a-url', 'checked_at' => '2025-01-15T12:00:00Z']],
             ['metadata' => ['source_url' => 'https://example.com', 'checked_at' => 'not-a-date']],
         ] as $override) {
@@ -211,6 +248,25 @@ class PostControllerComparisonTest extends TestCase
                 'comparison_items' => [$this->comparisonItem($override)],
             ]))->assertUnprocessable();
         }
+    }
+
+    public function test_a_stored_provenance_in_another_format_does_not_block_an_update_and_is_kept(): void
+    {
+        // The editor cannot change these fields, so a value it only sends back must never stop the post being saved.
+        $metadata = ['source_url' => 'chewy.com/p/1', 'checked_at' => '2026-09-13 10:30:00'];
+        $post = Post::create([
+            'blog_category_id' => $this->category->id,
+            'title' => 'A Post', 'slug' => 'old-format', 'content' => '<p>x</p>',
+            'status' => 'draft', 'type' => Post::TYPE_COMPARISON,
+        ]);
+
+        $this->putJson("/api/admin/posts/{$post->id}", $this->basePayload([
+            'slug' => 'old-format',
+            'type' => Post::TYPE_COMPARISON,
+            'comparison_items' => [$this->comparisonItem(['metadata' => $metadata])],
+        ]))->assertOk();
+
+        $this->assertSame($metadata, $post->fresh()->getAllMeta()->get('comparison_items')[0]['metadata']);
     }
 
     public function test_store_rejects_date_only_provenance_timestamp(): void

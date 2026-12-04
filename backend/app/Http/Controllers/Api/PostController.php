@@ -425,8 +425,11 @@ class PostController extends Controller
             'comparison_items.*.price_cents' => 'nullable|integer|min:0',
             'comparison_items.*.rating' => 'nullable|numeric|min:0|max:5',
             'comparison_items.*.metadata' => 'nullable|array',
-            'comparison_items.*.metadata.source_url' => 'required_with:comparison_items.*.price_display,comparison_items.*.price_cents,comparison_items.*.rating|url|max:2048',
-            'comparison_items.*.metadata.checked_at' => 'required_with:comparison_items.*.price_display,comparison_items.*.price_cents,comparison_items.*.rating|date_format:Y-m-d\\TH:i:s\\Z',
+            // Optional: a price, rating and check date are no longer entered (see AffiliatePriceVisibility). On an update
+            // the editor only sends back what is stored, which nobody can edit, so no format is enforced there: an older
+            // format (the Filament picker's "Y-m-d H:i:s", for one) must not block the save. A new post is still checked.
+            'comparison_items.*.metadata.source_url' => $forUpdate ? 'nullable|string|max:2048' : 'nullable|url|max:2048',
+            'comparison_items.*.metadata.checked_at' => $forUpdate ? 'nullable|string|max:64' : 'nullable|date_format:Y-m-d\\TH:i:s\\Z',
             'comparison_items.*.affiliate_url' => 'nullable|url|max:2048',
             'comparison_items.*.pros' => 'nullable|array',
             'comparison_items.*.pros.*' => 'string|max:255',

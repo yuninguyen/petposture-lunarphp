@@ -40,6 +40,7 @@ class SettingsApiTest extends TestCase
         $this->assertSame([
             'admin_favicon',
             'admin_logo',
+            'affiliate',
             'analytics',
             'contact',
             'description',
@@ -54,6 +55,7 @@ class SettingsApiTest extends TestCase
         $this->assertSame(['facebook', 'instagram', 'pinterest', 'tiktok', 'twitter', 'youtube'], $this->sortedKeys($data['social']));
         $this->assertSame(['address', 'phone'], $this->sortedKeys($data['contact']));
         $this->assertSame(['google_analytics_id'], $this->sortedKeys($data['analytics']));
+        $this->assertSame(['amazon_associate_tag_set'], $this->sortedKeys($data['affiliate']));
     }
 
     public function test_settings_expose_frontend_url(): void

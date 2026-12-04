@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\PickKind;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Lunar\Models\Cart;
 use Lunar\Models\CartLine;
 use Lunar\Models\Channel;
@@ -57,6 +59,14 @@ class CartService
     public function addLine(Cart $cart, int $variantId, int $quantity): Cart
     {
         $variant = ProductVariant::findOrFail($variantId);
+
+        // A Pick is sold by the retailer, not here. Its stored price is never shown, and a cart line would show it.
+        if ($variant->product && PickKind::of($variant->product) === PickKind::PICK) {
+            throw ValidationException::withMessages([
+                'variantId' => ['This item is sold by the retailer and cannot be added to the cart.'],
+            ]);
+        }
+
         $existingQuantity = (int) $cart->lines()->where('purchasable_id', $variantId)->sum('quantity');
         $this->inventoryService->assertVariantCanFulfill($variant, $quantity, $existingQuantity);
         $cart->add($variant, $quantity);

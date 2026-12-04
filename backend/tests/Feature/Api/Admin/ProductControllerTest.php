@@ -749,7 +749,7 @@ class ProductControllerTest extends TestCase
         $this->getJson('http://127.0.0.1:8001/api/products/draft-pick?'.http_build_query($query))
             ->assertOk()
             ->assertJsonPath('data.slug', 'draft-pick')
-            ->assertJsonStructure(['data' => ['pick' => ['goUrl']]]);
+            ->assertJsonStructure(['data' => ['pick' => ['url']]]);
     }
 
     public function test_a_tampered_draft_pick_preview_link_is_rejected_under_an_internal_host(): void

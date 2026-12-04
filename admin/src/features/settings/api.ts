@@ -29,6 +29,8 @@ export interface GeneralSettingsState {
   shop_logo: MediaSettingValue | null;
   shop_favicon: MediaSettingValue | null;
   shop_description: string | null;
+  /** The Amazon Associate tag ("petposture-20"), or null while it is empty. */
+  amazon_associate_tag: string | null;
 }
 
 export interface BrandingSettingsState {
@@ -45,6 +47,7 @@ export interface GeneralSettingsUpdatePayload {
   shop_logo?: { media_id: string } | null;
   shop_favicon?: { media_id: string } | null;
   shop_description?: string | null;
+  amazon_associate_tag?: string | null;
 }
 
 export interface BrandingSettingsUpdatePayload {

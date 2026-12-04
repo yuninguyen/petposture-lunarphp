@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Api\PostResource;
 use App\Http\Resources\Api\ProductResource;
+use App\Http\Resources\Api\PublicPostResource;
 use App\Models\Solution;
 
 class SolutionController extends Controller
@@ -68,7 +68,7 @@ class SolutionController extends Controller
                 'featured_media' => $solution->featuredMedia,
                 'seo' => $solution->seo,
                 'products' => ProductResource::collection($products),
-                'posts' => PostResource::collection($posts),
+                'posts' => PublicPostResource::collection($posts),
             ],
         ]);
     }

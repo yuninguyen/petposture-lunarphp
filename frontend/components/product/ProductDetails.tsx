@@ -150,7 +150,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
                             </div>
 
                             <div className="mb-4 flex items-baseline gap-4">
-                                <span className="text-[32px] font-bold text-primary">${displayPrice.toFixed(2)}</span>
+                                {displayPrice != null && <span className="text-[32px] font-bold text-primary">${displayPrice.toFixed(2)}</span>}
                                 {displayOldPrice && (
                                     <span className="text-[20px] font-medium text-zinc-300 line-through">${displayOldPrice.toFixed(2)}</span>
                                 )}

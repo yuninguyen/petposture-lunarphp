@@ -10,7 +10,7 @@ const NOW = new Date('2026-11-16T12:00:00Z');
 const DISCLAIMER = "Based on the seller's description and customer reviews — we haven't tested this ourselves.";
 
 const pick: ProductPick = {
-    retailer: 'chewy', retailerName: 'Chewy', goUrl: 'https://api.petposture.com/go/pick/x', referencePrice: 25.99,
+    retailer: 'chewy', retailerName: 'Chewy', url: 'https://retailer.example/x', referencePrice: 25.99,
     priceCheckedDate: '2026-11-15', bestForBreeds: [], bestForNotes: [], ourTake: null, problem: null, approach: null,
     quickSpecs: [], pros: [], cons: ['Porcelain can break'],
 };
@@ -424,7 +424,8 @@ describe('PicksIndex "How we choose"', () => {
         expect(html).toContain('Every pick has to earn its place.');
         expect(html).toContain('1 · Matched to a body shape first');
         expect(html).toContain('2 · Checked against real reviews');
-        expect(html).toContain('3 · Priced and dated, every time');
+        expect(html).toContain('3 · Check the price at the store');
+        expect(html).toContain('Prices change often, so we don’t list them. See the retailer for the current price.');
     });
 
     it('is not shown when there is nothing to list, so an empty page stays short', () => {

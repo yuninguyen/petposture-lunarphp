@@ -4,6 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { PickVariant, ProductPick } from '@/types/shop';
 import { buttonClasses } from '@/components/ui/Button';
 import { PICK_DISCLOSURE, PICK_DISCLOSURE_MANY, pickLowerPrice, pickPriceRows, pickVariantLine, type PickPriceRow } from '@/lib/pick';
+import AffiliateBuyLink from '@/components/AffiliateBuyLink';
 import { PickAccordionSection } from './PickAccordionSection';
 
 type Selection = { variants: PickVariant[]; selected: PickVariant | null; select: (id: number) => void };
@@ -104,28 +105,29 @@ function PriceRow({ row, save }: { row: PickPriceRow; save?: string }) {
                 {row.checked}
             </div>
             <div role="cell" className="min-w-0 max-[560px]:col-start-3 max-[560px]:row-start-1 max-[560px]:justify-self-end max-[361px]:col-start-2 max-[361px]:row-start-2 max-[361px]:self-center">
-                <a
-                    href={row.goUrl}
-                    target="_blank"
-                    rel="sponsored noopener"
-                    aria-label={row.ariaLabel}
-                    className={buttonClasses({ variant: 'primary', size: 'sm', className: 'w-[calc(100%-12px)] gap-[6px] max-[560px]:mr-[12px] max-[560px]:w-auto max-[560px]:min-w-[72px] max-[560px]:px-3' })}
-                >
-                    {row.buttonLabel}
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-                        <path d="M7 17L17 7M9 7h8v8" />
-                    </svg>
-                </a>
+                {row.url ? (
+                    <AffiliateBuyLink
+                        href={row.url}
+                        track={row.track}
+                        ariaLabel={row.ariaLabel}
+                        className={buttonClasses({ variant: 'primary', size: 'sm', className: 'w-[calc(100%-12px)] gap-[6px] max-[560px]:mr-[12px] max-[560px]:w-auto max-[560px]:min-w-[72px] max-[560px]:px-3' })}
+                    >
+                        {row.buttonLabel}
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                            <path d="M7 17L17 7M9 7h8v8" />
+                        </svg>
+                    </AffiliateBuyLink>
+                ) : null}
             </div>
         </div>
     );
 }
 
 // `today` (YYYY-MM-DD, UTC) comes from the server so the page and its hydration agree on which prices are recent.
-export function PickBuyBox({ pick, today }: { pick: ProductPick; today?: string }) {
+export function PickBuyBox({ pick, slug, today }: { pick: ProductPick; slug: string; today?: string }) {
     const { variants, selected, select } = usePickVariant();
     const hasVariantChoice = variants.length > 1;
-    const rows = pickPriceRows(pick, selected, hasVariantChoice);
+    const rows = pickPriceRows(pick, selected, hasVariantChoice, slug);
     const lower = pickLowerPrice(rows, new Date(`${today ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`));
     const variantLine = hasVariantChoice ? null : pickVariantLine(pick);
     const label = selectorLabel(variants);
@@ -158,11 +160,11 @@ export function PickBuyBox({ pick, today }: { pick: ProductPick; today?: string 
                     </div>
                 </fieldset>
             )}
-            <p className="text-[11px] font-black uppercase tracking-[0.12em] text-zinc-500">Compare prices</p>
+            <p className="text-[11px] font-black uppercase tracking-[0.12em] text-zinc-500">Where to buy</p>
             {variantLine && <p className="mt-1 text-[0.85rem] text-[#7a8894]">{variantLine}</p>}
             {/* One row per store, the first store above the second. A store's price is its own, with the date it was
-                checked; the second store's button goes through /go as well and does not follow the variant choice. */}
-            <div role="table" aria-label="Compare prices" className={`mt-[14px] max-[560px]:mt-[2px] grid ${TABLE_COLUMNS} gap-x-3`}>
+                checked; the second store's button links to its own store and does not follow the variant choice. */}
+            <div role="table" aria-label="Where to buy" className={`mt-[14px] max-[560px]:mt-[2px] grid ${TABLE_COLUMNS} gap-x-3`}>
                 {rows.some((row) => row.price) && (
                     <div role="row" className="col-span-full grid grid-cols-subgrid items-center gap-x-3 border-y border-[#eee7dc] px-[2px] py-2 text-[0.68rem] font-bold uppercase tracking-[0.11em] text-[#8b98a1] max-[560px]:hidden">
                         <span role="columnheader" className="pl-[12px]">Merchant</span>

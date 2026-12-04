@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AffiliateClickController;
 use App\Http\Controllers\Api\Admin\ActivityLogController;
 use App\Http\Controllers\Api\Admin\AdminSettingsController;
 use App\Http\Controllers\Api\Admin\AffiliateNetworkController;
@@ -62,6 +63,7 @@ use App\Http\Controllers\Api\WishlistController;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 // Health check — used by uptime monitors and CI readiness probes
 Route::get('/health', function () {
@@ -118,6 +120,12 @@ Route::get('/api-test', function () {
 });
 Route::post('/apply-coupon', [CheckoutController::class, 'applyCoupon'])->middleware('throttle:api-write');
 Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware('throttle:api-write');
+// Click count of a public buy button (sent with navigator.sendBeacon): no redirect, so the button links straight to the retailer.
+// A beacon from the storefront cannot send the CSRF header, so this one route skips Sanctum's session and CSRF layer.
+// It reads no session and no account: all it can do is count a click on a link already stored here.
+Route::post('/affiliate/clicks', [AffiliateClickController::class, 'record'])
+    ->middleware('throttle:affiliate-click')
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class);
 Route::post('/contact', [ContactController::class, 'submit'])->middleware('throttle:api-write');
 Route::post('/auth/forgot-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:auth');
 Route::post('/auth/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:auth');

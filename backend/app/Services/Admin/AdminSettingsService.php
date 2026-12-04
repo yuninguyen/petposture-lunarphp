@@ -12,6 +12,7 @@ class AdminSettingsService
         'shop_logo' => ['group' => 'general', 'media' => true],
         'shop_favicon' => ['group' => 'general', 'media' => true],
         'shop_description' => ['group' => 'general', 'media' => false],
+        'amazon_associate_tag' => ['group' => 'general', 'media' => false],
     ];
 
     private const BRANDING_FIELDS = [

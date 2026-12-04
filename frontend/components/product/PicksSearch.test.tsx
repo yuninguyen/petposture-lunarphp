@@ -12,7 +12,7 @@ const pickProduct = (slug: string, name: string, breeds: string[]) =>
         id: 1, productId: 1, variantId: 1, slug, name, category: 'Bowls', categorySlug: 'bowls', price: 22.71, rating: 0, reviews: 0,
         image: '/storage/x.png', brand: 'Necoichi', available: false, stockStatus: 'out_of_stock', solutionTags: [],
         pick: {
-            retailer: 'chewy', retailerName: 'Chewy', goUrl: 'https://api.petposture.com/go/pick/x', referencePrice: 25.99,
+            retailer: 'chewy', retailerName: 'Chewy', url: 'https://retailer.example/x', referencePrice: 25.99,
             priceCheckedDate: '2026-11-15', bestForBreeds: breeds, bestForNotes: [], ourTake: null, problem: null, approach: null,
             quickSpecs: [], pros: [], cons: ['Porcelain can break'],
         },

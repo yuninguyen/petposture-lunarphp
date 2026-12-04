@@ -107,7 +107,7 @@ export function ProductCard({
 
                 <div className="mt-3 flex items-end justify-between gap-3">
                     <div className="flex items-baseline gap-2">
-                        <span className="text-[22px] font-bold text-primary">${product.price.toFixed(2)}</span>
+                        {product.price != null && <span className="text-[22px] font-bold text-primary">${product.price.toFixed(2)}</span>}
                         {(product.comparePrice ?? product.oldPrice) != null && (
                             <span className="text-xs font-medium text-zinc-300 line-through">${(product.comparePrice ?? product.oldPrice)!.toFixed(2)}</span>
                         )}
@@ -123,18 +123,21 @@ export function ProductCard({
                     )}
                 </div>
 
-                <Button
-                    type="button"
-                    variant="primary"
-                    // A product with several variants (size, color…) needs a choice first, not the default one.
-                    onClick={() => (hasChoices ? setPickerOpen(true) : addItem(product))}
-                    className="mt-4 w-full"
-                >
-                    Add to Cart
-                </Button>
+                {/* A Pick is sold by the retailer, so it never goes into our cart (the card's links open it). */}
+                {!product.pick && (
+                    <Button
+                        type="button"
+                        variant="primary"
+                        // A product with several variants (size, color…) needs a choice first, not the default one.
+                        onClick={() => (hasChoices ? setPickerOpen(true) : addItem(product))}
+                        className="mt-4 w-full"
+                    >
+                        Add to Cart
+                    </Button>
+                )}
             </div>
 
-            {hasChoices && (
+            {hasChoices && !product.pick && (
                 <VariantPickerModal
                     product={product}
                     open={pickerOpen}

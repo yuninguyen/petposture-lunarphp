@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\NewReviewNotification;
 use App\Services\ProductRouteService;
 use App\Services\ReviewPurchaseEvidenceService;
+use App\Support\PickKind;
 use App\Support\PostPickLinks;
 use App\Traits\HttpResponses;
 use Illuminate\Database\Eloquent\Builder;
@@ -96,6 +97,11 @@ class ProductController extends Controller
             $query->whereRaw('LOWER(CAST(attribute_data AS CHAR)) LIKE ?', [$term]);
         }
 
+        // A Pick's price was typed in by hand and is never shown, so a price filter (and the price sort) only sees shop products.
+        if ($request->filled('min_price') || $request->filled('max_price')) {
+            $query = PickKind::constrain($query, PickKind::SHOP);
+        }
+
         // Min price filter
         if ($request->filled('min_price')) {
             $variantMorph = (new ProductVariant)->getMorphClass();
@@ -133,6 +139,7 @@ class ProductController extends Controller
         $sort = $request->input('sort', 'newest');
 
         if (in_array($sort, ['price_asc', 'price_desc'])) {
+            $query = PickKind::constrain($query, PickKind::SHOP);
             $direction = $sort === 'price_asc' ? 'asc' : 'desc';
             $variantMorph = (new ProductVariant)->getMorphClass();
             $priceSubquery = Price::query()
@@ -361,6 +368,8 @@ class ProductController extends Controller
                 ->join('lunar_products', 'lunar_products.id', '=', 'lunar_product_variants.product_id')
                 ->where('lunar_prices.priceable_type', $variantMorph)
                 ->where('lunar_products.status', 'published')
+                // A Pick's price is never shown, so the range is that of the shop products only.
+                ->whereIn('lunar_products.id', PickKind::constrain(Product::query(), PickKind::SHOP)->select('id'))
                 ->selectRaw('MIN(lunar_prices.price) as min_price, MAX(lunar_prices.price) as max_price')
                 ->first();
 

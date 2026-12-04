@@ -7,7 +7,7 @@ const SITE = 'https://petposture.com';
 const pick: ProductPick = {
     retailer: 'chewy',
     retailerName: 'Chewy',
-    goUrl: 'https://api.petposture.com/go/pick/necoichi-bowl',
+    url: 'https://retailer.example/necoichi-bowl',
     referencePrice: 25.99,
     priceCheckedDate: '2026-11-15',
     bestForBreeds: ['french-bulldog'],
@@ -26,6 +26,29 @@ const product = (overrides: Partial<Product> = {}) => ({
     description: '<p>A raised, <b>tilted</b> bowl.</p>', image: 'https://api.petposture.com/storage/bowl.webp',
     available: false, stockStatus: 'out_of_stock', pick, ...overrides,
 }) as Product & { pick: ProductPick };
+
+describe('buildPickJsonLd for an Amazon Pick', () => {
+    // The API withholds the Amazon price and its check date: the structured data then has nothing of them.
+    const amazon = product({
+        pick: { ...pick, retailer: 'amazon', retailerName: 'Amazon', url: 'https://www.amazon.com/dp/B0EXAMPLE01?tag=petposture-20', referencePrice: null, priceCheckedDate: null, ourTake: 'Solid pick.' },
+    });
+
+    it('carries no price, offer, date or rating from the admin', () => {
+        const json = JSON.stringify(buildPickJsonLd(SITE, amazon));
+
+        expect(json).not.toContain('offers');
+        expect(json).not.toContain('aggregateRating');
+        expect(json).not.toContain('datePublished');
+        expect(json).not.toContain('25.99');
+        expect(json).not.toContain('amazon.com');
+    });
+
+    it('still carries PetPosture\'s own review text', () => {
+        const ld = buildPickJsonLd(SITE, amazon) as { review?: { reviewBody?: string } };
+
+        expect(ld.review?.reviewBody).toBe('Solid pick.');
+    });
+});
 
 describe('buildPickJsonLd', () => {
     it('describes the Pick as a Product at its own /picks address', () => {

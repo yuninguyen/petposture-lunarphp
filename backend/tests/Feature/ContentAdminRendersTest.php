@@ -256,4 +256,28 @@ class ContentAdminRendersTest extends TestCase
             'status' => 'published',
         ]);
     }
+
+    public function test_saving_the_post_editor_keeps_hand_typed_figures_exactly_as_stored(): void
+    {
+        $category = BlogCategory::create(['name' => 'Test Category', 'slug' => 'test-category']);
+        AffiliateNetwork::firstOrCreate(['slug' => 'chewy'], ['name' => 'Chewy', 'active' => true]);
+        $post = Post::create([
+            'blog_category_id' => $category->id, 'type' => Post::TYPE_COMPARISON, 'title' => 'Kept', 'slug' => 'kept',
+            'content' => '<p>content</p>', 'status' => 'draft',
+        ]);
+        $figures = [
+            'price_display' => '64.99', 'price_cents' => 6499, 'rating' => 4.5,
+            'metadata' => ['source_url' => 'https://www.chewy.com/p', 'checked_at' => '2026-09-13T10:30:00Z'],
+        ];
+        $post->setMeta('comparison_items', [
+            ['product_name' => 'Widget', 'retailer' => 'chewy', 'affiliate_url' => 'https://www.chewy.com/p', ...$figures],
+        ], 'json');
+
+        Livewire::test(EditPost::class, ['record' => $post->getRouteKey()])->call('save')->assertHasNoFormErrors();
+
+        $item = collect($post->fresh()->getAllMeta()->get('comparison_items'))->first();
+        foreach ($figures as $key => $value) {
+            $this->assertSame($value, $item[$key], $key);
+        }
+    }
 }

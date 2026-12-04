@@ -74,6 +74,22 @@ DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
     if (data.attrName === "colspan" || data.attrName === "rowspan" || data.attrName === "scope") {
         data.forceKeepAttr = true;
     }
+
+    // DOMPurify checks `rel` against ALLOWED_URI_REGEXP like an address, which drops it. A retailer link (the API marks
+    // it "sponsored") has to keep it.
+    if (data.attrName === "rel" && data.attrValue.split(/\s+/).includes("sponsored")) {
+        data.forceKeepAttr = true;
+    }
+});
+
+// `target` is not an allowed attribute of stored HTML. A sponsored link (a retailer link, marked by the API) opens in a
+// new tab like the buy buttons do.
+DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    const element = node as Element;
+
+    if (element.nodeName?.toLowerCase() === "a" && element.getAttribute("rel")?.split(/\s+/).includes("sponsored")) {
+        element.setAttribute("target", "_blank");
+    }
 });
 
 export function sanitizeRichHtml(html: string | null | undefined): string {

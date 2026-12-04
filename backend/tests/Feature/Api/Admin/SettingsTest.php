@@ -77,6 +77,7 @@ class SettingsTest extends TestCase
                 'shop_logo' => null,
                 'shop_favicon' => null,
                 'shop_description' => 'Healthy pets',
+                'amazon_associate_tag' => null,
             ]]);
 
         $this->getJson('/api/admin/settings/branding')

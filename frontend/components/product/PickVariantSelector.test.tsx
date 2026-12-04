@@ -2,22 +2,22 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PickVariant, ProductPick } from '@/types/shop';
 import { PickBuyBox, PickSpecs, PickVariantProvider } from './PickVariantSelector';
 
 const pick: ProductPick = {
-    retailer: 'chewy', retailerName: 'Chewy', goUrl: 'https://petposture.com/go/pick/balance-harness', referencePrice: 45.95, priceCheckedDate: '2026-11-17',
+    retailer: 'chewy', retailerName: 'Chewy', url: 'https://retailer.example/balance-harness', referencePrice: 45.95, priceCheckedDate: '2026-11-17',
     bestForBreeds: [], bestForNotes: [], ourTake: null, problem: null, approach: null, quickSpecs: [{ label: 'Colour', value: 'Camo (old)' }, { label: 'Material', value: 'Nylon' }], pros: [], cons: [],
 };
 
-const camo: PickVariant = { id: 1, label: 'Camo', options: [{ name: 'Colour', value: 'Camo' }], referencePrice: 45.95, goUrl: 'https://petposture.com/go/pick/balance-harness?variant=1' };
-const black: PickVariant = { id: 2, label: 'Black', options: [{ name: 'Colour', value: 'Black' }], referencePrice: 49.95, goUrl: 'https://petposture.com/go/pick/balance-harness?variant=2' };
+const camo: PickVariant = { id: 1, label: 'Camo', options: [{ name: 'Colour', value: 'Camo' }], referencePrice: 45.95, url: 'https://retailer.example/balance-harness?variant=1' };
+const black: PickVariant = { id: 2, label: 'Black', options: [{ name: 'Colour', value: 'Black' }], referencePrice: 49.95, url: 'https://retailer.example/balance-harness?variant=2' };
 
 function page(variants?: PickVariant[]) {
     return (
         <PickVariantProvider variants={variants}>
-            <PickBuyBox pick={pick} />
+            <PickBuyBox slug="balance-harness" pick={pick} />
             <PickSpecs specs={pick.quickSpecs} className="specs" />
         </PickVariantProvider>
     );
@@ -31,7 +31,7 @@ describe('Pick variant selector', () => {
             const html = renderToStaticMarkup(page(variants));
 
             expect(html).not.toContain('<fieldset');
-            expect(html).toContain('href="https://petposture.com/go/pick/balance-harness"');
+            expect(html).toContain('href="https://retailer.example/balance-harness"');
             expect(html).toContain('$45.95');
         }
     });
@@ -47,7 +47,7 @@ describe('Pick variant selector', () => {
         expect(html).toContain('Colour');
         expect(html).toContain('Camo');
         expect(html).toContain('Black');
-        expect(html).toContain('href="https://petposture.com/go/pick/balance-harness?variant=1"');
+        expect(html).toContain('href="https://retailer.example/balance-harness?variant=1"');
         expect(html).toContain('$45.95');
     });
 
@@ -65,8 +65,8 @@ describe('Pick variant selector', () => {
         expect(chip.getAttribute('aria-pressed')).toBe('true');
         expect(container.textContent).toContain('$49.95');
         expect(container.textContent).not.toContain('$45.95');
-        expect(container.querySelector('a')!.getAttribute('href')).toBe('https://petposture.com/go/pick/balance-harness?variant=2');
-        expect(container.querySelector('a')!.getAttribute('rel')).toBe('sponsored noopener');
+        expect(container.querySelector('a')!.getAttribute('href')).toBe('https://retailer.example/balance-harness?variant=2');
+        expect(container.querySelector('a')!.getAttribute('rel')).toBe('sponsored nofollow noopener');
         const specs = container.querySelector('.specs')!.textContent!;
         expect(specs).toContain('Black');
         expect(specs).not.toContain('Camo (old)');
@@ -79,7 +79,7 @@ describe('Pick variant selector', () => {
     it('shows no price for a variant when the price has no checked date, but still offers the link', () => {
         const html = renderToStaticMarkup(
             <PickVariantProvider variants={[{ ...camo, referencePrice: null }, { ...black, referencePrice: null }]}>
-                <PickBuyBox pick={{ ...pick, referencePrice: null, priceCheckedDate: null }} />
+                <PickBuyBox slug="balance-harness" pick={{ ...pick, referencePrice: null, priceCheckedDate: null }} />
             </PickVariantProvider>,
         );
 
@@ -89,13 +89,13 @@ describe('Pick variant selector', () => {
 
     const withPetSmart: ProductPick = {
         ...pick,
-        merchants: [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', goUrl: 'https://petposture.com/go/pick/balance-harness?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' }],
+        merchants: [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/balance-harness?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' }],
     };
 
     it('gives the PetSmart row its price and a comparison while there is nothing to choose, and not once there is', async () => {
         const single = renderToStaticMarkup(
             <PickVariantProvider>
-                <PickBuyBox pick={withPetSmart} today="2026-11-21" />
+                <PickBuyBox slug="balance-harness" pick={withPetSmart} today="2026-11-21" />
             </PickVariantProvider>,
         );
         expect(single).toContain('>$40.99<');
@@ -104,14 +104,14 @@ describe('Pick variant selector', () => {
 
         const chooser = renderToStaticMarkup(
             <PickVariantProvider variants={[camo, black]}>
-                <PickBuyBox pick={withPetSmart} today="2026-11-21" />
+                <PickBuyBox slug="balance-harness" pick={withPetSmart} today="2026-11-21" />
             </PickVariantProvider>,
         );
         expect(chooser).toContain('>$45.95<');
         expect(chooser).not.toContain('$40.99');
         expect(chooser).not.toContain('Lower price');
         // the PetSmart button is still there, for the one product that was checked
-        expect(chooser).toContain('href="https://petposture.com/go/pick/balance-harness?retailer=second"');
+        expect(chooser).toContain('href="https://retailer.example/balance-harness?retailer=second"');
     });
 
     it('gives every store logo one size (22px, 18px when stacked) and Walmart more height, because its letters fill less of its file', () => {
@@ -119,13 +119,14 @@ describe('Pick variant selector', () => {
         const names = { petsmart: 'PetSmart', amazon: 'Amazon', petco: 'Petco', walmart: 'Walmart' };
         const html = renderToStaticMarkup(
             <PickBuyBox
+                slug="balance-harness"
                 today="2026-11-21"
                 pick={{
                     ...pick,
                     retailerLogo: 'https://cdn.example.test/chewy.webp',
                     merchants: stores.map((retailer, index) => ({
                         id: index + 1, retailer, retailerName: names[retailer], retailerLogo: `https://cdn.example.test/${retailer}.webp`,
-                        goUrl: `https://petposture.com/go/pick/balance-harness?merchant=${index + 1}`, price: 50 + index, priceCheckedDate: '2026-11-21',
+                        url: `https://retailer.example/balance-harness?merchant=${index + 1}`, price: 50 + index, priceCheckedDate: '2026-11-21',
                     })),
                 }}
             />,
@@ -145,7 +146,7 @@ describe('Pick variant selector', () => {
     // Tailwind's max-[Npx] means "narrower than N", so max-[441px] is "440px and down", max-[361px] "360px and down".
     it('up to 440px brings the price closer to the Buy button, and up to 360px puts logo and price first, then the date beside Buy, then the saving', () => {
         const host = document.createElement('div');
-        host.innerHTML = renderToStaticMarkup(<PickBuyBox pick={withPetSmart} today="2026-11-21" />);
+        host.innerHTML = renderToStaticMarkup(<PickBuyBox slug="balance-harness" pick={withPetSmart} today="2026-11-21" />);
         const [first, cheaper] = [...host.querySelectorAll('[role="row"]')].filter((row) => row.querySelector('a'));
         const classes = (element: Element) => element.className.split(' ');
         const parts = (row: Element) => {
@@ -182,7 +183,7 @@ describe('Pick variant selector', () => {
     it('sets a price of a thousand dollars or more smaller on a phone, so the row shrinks instead of breaking', () => {
         const priceClasses = (referencePrice: number) => {
             const host = document.createElement('div');
-            host.innerHTML = renderToStaticMarkup(<PickBuyBox pick={{ ...pick, referencePrice }} today="2026-11-21" />);
+            host.innerHTML = renderToStaticMarkup(<PickBuyBox slug="balance-harness" pick={{ ...pick, referencePrice }} today="2026-11-21" />);
 
             return [...host.querySelectorAll('[role="cell"]')[1].querySelector('span')!.classList];
         };
@@ -191,18 +192,18 @@ describe('Pick variant selector', () => {
         expect(priceClasses(1123.99)).toContain('max-[441px]:text-[1.05rem]');
     });
 
-    it('shows no PetSmart row at all, with or without a chooser, until its price and date are entered', () => {
+    it('keeps the PetSmart row and its button, with or without a chooser, when its price and date are not entered', () => {
         const unpriced: ProductPick = { ...pick, merchants: [{ ...withPetSmart.merchants![0], price: null, priceCheckedDate: null }] };
 
         for (const variants of [undefined, [camo, black]]) {
             const html = renderToStaticMarkup(
                 <PickVariantProvider variants={variants}>
-                    <PickBuyBox pick={unpriced} today="2026-11-21" />
+                    <PickBuyBox slug="balance-harness" pick={unpriced} today="2026-11-21" />
                 </PickVariantProvider>,
             );
 
-            expect(html).not.toContain('PetSmart');
-            expect(html).not.toContain('retailer=second');
+            expect(html).toContain('aria-label="Buy on PetSmart"');
+            expect(html).not.toContain('Lower price');
         }
     });
 
@@ -213,7 +214,7 @@ describe('Pick variant selector', () => {
         const root = createRoot(container);
         await act(async () => root.render(
             <PickVariantProvider variants={[camo, black]}>
-                <PickBuyBox pick={withPetSmart} today="2026-11-21" />
+                <PickBuyBox slug="balance-harness" pick={withPetSmart} today="2026-11-21" />
             </PickVariantProvider>,
         ));
 
@@ -221,12 +222,71 @@ describe('Pick variant selector', () => {
 
         const links = Array.from(container.querySelectorAll('a')).map((link) => link.getAttribute('href'));
         expect(links).toEqual([
-            'https://petposture.com/go/pick/balance-harness?variant=2',
-            'https://petposture.com/go/pick/balance-harness?retailer=second',
+            'https://retailer.example/balance-harness?variant=2',
+            'https://retailer.example/balance-harness?retailer=second',
         ]);
         expect(container.textContent).toContain('$49.95');
         expect(container.textContent).not.toContain('$40.99');
 
         await act(async () => root.unmount());
+    });
+});
+
+describe('Pick buy box for Amazon and tracked buy links', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+    });
+
+    const amazonPick: ProductPick = {
+        ...pick,
+        retailer: 'amazon', retailerName: 'Amazon', url: 'https://www.amazon.com/dp/B0EXAMPLE01?tag=petposture-20',
+        referencePrice: null, priceCheckedDate: null,
+    };
+
+    it('shows an Amazon Pick as a Buy button with no price and no check date', () => {
+        const html = renderToStaticMarkup(<PickBuyBox slug="balance-harness" pick={amazonPick} today="2026-11-21" />);
+
+        expect(html).toContain('href="https://www.amazon.com/dp/B0EXAMPLE01?tag=petposture-20"');
+        expect(html).toContain('rel="sponsored nofollow noopener"');
+        expect(html).toContain('target="_blank"');
+        expect(html).not.toContain('$');
+        expect(html).not.toContain('Checked');
+        expect(html).not.toContain('Price at');
+    });
+
+    it('draws no button for a link that is not a public web address', () => {
+        const html = renderToStaticMarkup(<PickBuyBox slug="balance-harness" pick={{ ...pick, url: 'http://127.0.0.1:8001/x' }} today="2026-11-21" />);
+
+        expect(html).not.toContain('127.0.0.1');
+        expect(html).not.toContain('<a ');
+    });
+
+    it('reports the variant that was chosen when its Buy button is clicked', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const sendBeacon = vi.fn(() => true);
+        vi.stubGlobal('navigator', { sendBeacon });
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const root = createRoot(host);
+
+        act(() => {
+            root.render(page([camo, black]));
+        });
+        const blackChoice = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Black')!;
+        act(() => {
+            blackChoice.click();
+        });
+        const buy = host.querySelector('a[target="_blank"]') as HTMLAnchorElement;
+        expect(buy.getAttribute('href')).toBe('https://retailer.example/balance-harness?variant=2');
+        act(() => {
+            buy.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+        });
+
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
+        const [, body] = sendBeacon.mock.calls[0] as unknown as [string, URLSearchParams];
+        expect(body.toString()).toBe('kind=pick&slug=balance-harness&variant=2');
+        act(() => root.unmount());
     });
 });

@@ -254,22 +254,13 @@ class PostResource extends Resource
                             ->default(true)
                             ->helperText(__('Turn off if this retailer is out of stock — flags the post in the list.')),
 
-                        Forms\Components\TextInput::make('price_display')
-                            ->label(__('Price (display)'))
-                            ->placeholder('$64.99')
-                            ->nullable(),
+                        // A price, rating or check date is no longer typed in (see AffiliatePriceVisibility). Hidden fields carry a
+                        // stored value through a save exactly as it is; a hidden date picker would rewrite its format.
+                        Forms\Components\Hidden::make('price_display'),
 
-                        Forms\Components\TextInput::make('price_cents')
-                            ->label(__('Price (cents, for sorting)'))
-                            ->numeric()
-                            ->required(),
+                        Forms\Components\Hidden::make('price_cents'),
 
-                        Forms\Components\TextInput::make('rating')
-                            ->label(__('Rating (0–5)'))
-                            ->numeric()
-                            ->minValue(0)
-                            ->maxValue(5)
-                            ->step(0.1),
+                        Forms\Components\Hidden::make('rating'),
 
                         Forms\Components\TextInput::make('affiliate_url')
                             ->label(__('Affiliate URL'))
@@ -278,15 +269,9 @@ class PostResource extends Resource
                             ->live(onBlur: true)
                             ->columnSpanFull(),
 
-                        Forms\Components\TextInput::make('metadata.source_url')
-                            ->label(__('Price/rating source URL'))
-                            ->url()
-                            ->required(fn (Get $get): bool => filled($get('price_display')) || filled($get('price_cents')) || filled($get('rating')))
-                            ->columnSpanFull(),
+                        Forms\Components\Hidden::make('metadata.source_url'),
 
-                        Forms\Components\DateTimePicker::make('metadata.checked_at')
-                            ->label(__('Checked at'))
-                            ->required(fn (Get $get): bool => filled($get('price_display')) || filled($get('price_cents')) || filled($get('rating'))),
+                        Forms\Components\Hidden::make('metadata.checked_at'),
 
                         Forms\Components\TagsInput::make('pros')
                             ->label(__('Pros')),

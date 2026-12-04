@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Api\PostResource;
+use App\Http\Resources\Api\PublicPostResource;
 use App\Models\BlogCategory;
 use App\Models\Page;
 use App\Models\Post;
@@ -30,7 +30,7 @@ class ContentController extends Controller
 
         $posts = $query->latest()->paginate(12);
 
-        return PostResource::collection($posts);
+        return PublicPostResource::collection($posts);
     }
 
     public function post(Request $request, $slug)
@@ -45,7 +45,7 @@ class ContentController extends Controller
         $post = $query->with(['blogCategory', 'metadata', 'tags', 'seo', 'featuredMedia'])->firstOrFail();
         $post->setRelation('mentionedPicks', PostPickLinks::picksOf($post));
 
-        return new PostResource($post);
+        return new PublicPostResource($post);
     }
 
     /**

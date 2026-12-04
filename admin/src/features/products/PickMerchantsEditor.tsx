@@ -60,17 +60,9 @@ export function PickMerchantsEditor({ control, register, setValue, errors }: { c
           <input {...register('attributes.external_url')} type="url" placeholder="https://" className={field} />
           <Message text={errors?.attributes?.external_url?.message} />
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700">{t('products.merchants.price')}</span>
-            <input {...register('attributes.reference_price')} inputMode="decimal" placeholder="49.96" className={field} />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700">{t('products.merchants.checked')}</span>
-            <input {...register('attributes.price_checked_date')} type="date" className={field} />
-          </label>
-        </div>
-        <p className="text-xs text-slate-500">{t('products.merchants.price_help')}</p>
+        {/* Prices are no longer typed in here. The stored ones stay registered, so a save sends back exactly what is stored. */}
+        <input type="hidden" {...register('attributes.reference_price')} />
+        <input type="hidden" {...register('attributes.price_checked_date')} />
       </div>
 
       {fields.map((item, index) => {
@@ -109,18 +101,9 @@ export function PickMerchantsEditor({ control, register, setValue, errors }: { c
               <input {...register(`merchants.${index}.url`)} type="url" placeholder="https://" className={field} />
               <Message text={rowErrors?.url?.message} />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-slate-700">{t('products.merchants.price')}</span>
-                <input {...register(`merchants.${index}.price`)} inputMode="decimal" placeholder="40.99" className={field} />
-                <Message text={rowErrors?.price?.message} />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-slate-700">{t('products.merchants.checked')}</span>
-                <input {...register(`merchants.${index}.price_checked_date`)} type="date" className={field} />
-                <Message text={rowErrors?.price_checked_date?.message} />
-              </label>
-            </div>
+            {/* Stored prices stay registered (not edited here), so a save sends back exactly what is stored. */}
+            <input type="hidden" {...register(`merchants.${index}.price`)} />
+            <input type="hidden" {...register(`merchants.${index}.price_checked_date`)} />
           </div>
         );
       })}
