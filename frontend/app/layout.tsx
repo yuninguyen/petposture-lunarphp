@@ -100,6 +100,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       }
     >
       <body>
+        {/* Impact site verification. Impact reads `value`, not `content`, which the metadata API cannot write. */}
+        <meta {...{ name: 'impact-site-verification', value: 'f08793de-4521-484e-81e9-f3b90a0b0cda' }} />
         {googleAnalyticsId ? <GoogleAnalytics measurementId={googleAnalyticsId} /> : null}
         <SettingsProvider>
           <AuthProvider>
