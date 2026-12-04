@@ -9,12 +9,19 @@ export const createProductSchema = z.object({
   name: z.string().trim().min(1, 'products.validation.name_required').max(255, 'products.validation.max_255'),
   product_type_id: z.coerce.number().int().positive('products.validation.product_type_required'),
   sku: z.string().trim().min(1, 'products.validation.sku_required').max(255, 'products.validation.max_255'),
-  base_price: z.string().trim().min(1, 'products.validation.price_required').refine((value) => !Number.isNaN(Number(value)) && Number(value) >= 0, 'products.validation.non_negative'),
+  base_price: z.string().trim(),
   kind: z.enum(['pick', 'shop']),
   external_url: z.string().trim(),
 }).superRefine((values, context) => {
+  // Only a Shop product has a price typed in: a Pick's price is never entered by hand.
+  if (values.kind !== 'pick') {
+    if (values.base_price === '') context.addIssue({ code: 'custom', path: ['base_price'], message: 'products.validation.price_required' });
+    else if (Number.isNaN(Number(values.base_price)) || Number(values.base_price) < 0) context.addIssue({ code: 'custom', path: ['base_price'], message: 'products.validation.non_negative' });
+
+    return;
+  }
+
   // A Pick is a product with a retailer link, so it cannot be created without one. A Shop product has no link at all.
-  if (values.kind !== 'pick') return;
 
   const message = retailerLinkError(values.external_url);
 

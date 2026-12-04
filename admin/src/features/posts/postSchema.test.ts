@@ -205,13 +205,36 @@ describe('getPostFormSchema — comparison fields', () => {
     expect(result.success).toBe(false);
   });
 
-  it('requires metadata.source_url and checked_at when price or rating is set', () => {
+  it('does not require metadata.source_url or checked_at even when a stored price or rating is sent back', () => {
     const schema = getPostFormSchema(t);
     const result = schema.safeParse({
       ...baseValues,
-      comparison_items: [{ ...validItem, metadata: undefined }],
+      comparison_items: [{ ...validItem, price_display: '64.99', price_cents: 6499, rating: 4.5, metadata: undefined }],
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
+  });
+
+  it('passes a stored price, rating and check date through unchanged, so a save does not alter them', () => {
+    const schema = getPostFormSchema(t);
+    const stored = { source_url: 'https://chewy.com/p/1', checked_at: '2026-09-13T10:30:00Z' };
+    const result = schema.safeParse({
+      ...baseValues,
+      comparison_items: [{ ...validItem, price_display: '64.99', price_cents: 6499, rating: 4.5, metadata: stored }],
+    });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.comparison_items?.[0]).toMatchObject({ price_display: '64.99', price_cents: 6499, rating: 4.5, metadata: stored });
+  });
+
+  it('does not block a save on a stored source_url or check date in another format, since neither can be edited', () => {
+    const schema = getPostFormSchema(t);
+    const stored = { source_url: 'not-a-url', checked_at: '2026-09-13 10:30:00' };
+    const result = schema.safeParse({ ...baseValues, comparison_items: [{ ...validItem, metadata: stored }] });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.comparison_items?.[0].metadata).toEqual(stored);
   });
 
   it('accepts metadata.source_url and checked_at when price or rating is set', () => {

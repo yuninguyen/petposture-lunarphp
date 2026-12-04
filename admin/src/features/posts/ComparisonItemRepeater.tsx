@@ -20,12 +20,6 @@ function FieldError({ message }: { message?: string }) {
   return <p className="mt-1 text-xs text-red-600">{message}</p>;
 }
 
-function formatPriceDisplay(value: string | undefined): string {
-  const trimmed = value?.trim();
-  if (!trimmed) return '';
-  return trimmed.startsWith('$') ? trimmed : `$${trimmed}`;
-}
-
 function HighlightBadgeInput({ control, index }: { control: Control<PostFormValues>; index: number }) {
   const { t } = useTranslation();
 
@@ -44,53 +38,6 @@ function HighlightBadgeInput({ control, index }: { control: Control<PostFormValu
   );
 }
 
-// Backend requires exact format Y-m-d\TH:i:s\Z (no milliseconds).
-function nowAsCheckedAt(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
-function formatCheckedAt(isoUtc: string): string {
-  const date = new Date(isoUtc);
-  if (Number.isNaN(date.getTime())) return isoUtc;
-  return date.toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
-
-function CheckedAtInput({ control, index }: { control: Control<PostFormValues>; index: number }) {
-  const { t } = useTranslation();
-
-  return (
-    <Controller
-      control={control}
-      name={`comparison_items.${index}.metadata.checked_at`}
-      render={({ field }) => (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" onClick={() => field.onChange(nowAsCheckedAt())}>
-            {t('posts.comparison.mark_verified_now')}
-          </Button>
-          {field.value ? (
-            <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">
-              {formatCheckedAt(field.value)}
-              <button
-                type="button"
-                onClick={() => field.onChange('')}
-                className="text-slate-400 hover:text-slate-600"
-                aria-label={t('posts.comparison.clear_checked_at')}
-              >
-                ×
-              </button>
-            </span>
-          ) : (
-            <span className="text-sm text-slate-400">{t('posts.comparison.not_verified_yet')}</span>
-          )}
-        </div>
-      )}
-    />
-  );
-}
-
 function RowSummary({
   control,
   index,
@@ -102,18 +49,15 @@ function RowSummary({
 }) {
   const { t } = useTranslation();
   const productName = useWatch({ control, name: `comparison_items.${index}.product_name` });
-  const priceDisplay = useWatch({ control, name: `comparison_items.${index}.price_display` });
   const retailer = useWatch({ control, name: `comparison_items.${index}.retailer` });
 
   const network = affiliateNetworks.find((n) => n.slug === retailer);
   const retailerLabel = network?.name ?? (retailer ? retailer.charAt(0).toUpperCase() + retailer.slice(1) : '');
-  const price = formatPriceDisplay(priceDisplay);
 
   return (
     <span className="text-sm text-gray-400">
       {productName || t('posts.comparison.untitled_item')}
       {retailerLabel ? ` — ${retailerLabel}` : ''}
-      {price ? ` — ${price}` : ''}
     </span>
   );
 }
@@ -154,6 +98,14 @@ export function ComparisonItemRepeater({ control, register, affiliateNetworks, e
                 {t('posts.comparison.remove_item')}
               </Button>
             </div>
+
+            {/* Price, compare price, rating, source and check date are typed in by hand and no longer edited here. They are
+                kept registered, so a save sends back exactly what is stored and changes nothing. */}
+            <input type="hidden" {...register(`comparison_items.${index}.price_display`)} />
+            <input type="hidden" {...register(`comparison_items.${index}.price_cents`)} />
+            <input type="hidden" {...register(`comparison_items.${index}.rating`)} />
+            <input type="hidden" {...register(`comparison_items.${index}.metadata.source_url`)} />
+            <input type="hidden" {...register(`comparison_items.${index}.metadata.checked_at`)} />
 
             {isExpanded && (
               <div className="space-y-3 border-t border-gray-300 p-3">
@@ -215,51 +167,12 @@ export function ComparisonItemRepeater({ control, register, affiliateNetworks, e
                         <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.highlight_label')}</label>
                         <HighlightBadgeInput control={control} index={index} />
                       </div>
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.rating')}</label>
-                        <Input type="number" step="0.1" min="0" max="5" {...register(`comparison_items.${index}.rating`)} className="shadow-sm" />
-                      </div>
                     </div>
                     
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.price_display')}</label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="64.99"
-                          {...register(`comparison_items.${index}.price_display`)}
-                          className="shadow-sm"
-                        />
-                        <p className="mt-1 text-xs text-gray-400">{t('posts.comparison.price_hint')}</p>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.price_cents')}</label>
-                        <Input type="number" {...register(`comparison_items.${index}.price_cents`)} className="shadow-sm" />
-                      </div>
-                    </div>
-
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.image_alt')}</label>
                       <Input {...register(`comparison_items.${index}.image_alt`)} className="shadow-sm" />
                     </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.source_url')}</label>
-                    <Input {...register(`comparison_items.${index}.metadata.source_url`)} placeholder="https://..." className="shadow-sm" />
-                    <p className="mt-1 text-xs text-gray-400">{t('posts.comparison.source_url_hint')}</p>
-                    <FieldError message={itemErrors?.metadata?.source_url?.message} />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.checked_at')}</label>
-                    <CheckedAtInput control={control} index={index} />
-                    <p className="mt-1 text-xs text-gray-400">{t('posts.comparison.checked_at_hint')}</p>
-                    <FieldError message={itemErrors?.metadata?.checked_at?.message} />
                   </div>
                 </div>
 

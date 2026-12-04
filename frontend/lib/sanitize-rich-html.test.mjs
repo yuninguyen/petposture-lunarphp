@@ -125,3 +125,11 @@ test("rejects width attribute on elements other than table, col, and img", () =>
     assert.doesNotMatch(withParaWidth, /width=/);
 });
 
+
+test("a sponsored link opens in a new tab; other links get no target", () => {
+    const html = sanitizeRichHtml('<a href="https://a.example/x" rel="sponsored nofollow noopener" target="_blank">a</a><a href="https://b.example/x" rel="noopener" target="_blank">b</a>');
+
+    assert.match(html, /href="https:\/\/a\.example\/x"[^>]*target="_blank"|target="_blank"[^>]*href="https:\/\/a\.example\/x"/);
+    assert.match(html, /rel="sponsored nofollow noopener"/);
+    assert.equal(html.match(/target=/g).length, 1);
+});

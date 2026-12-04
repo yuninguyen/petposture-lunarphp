@@ -12,7 +12,7 @@ const pickProduct = (slug: string, name: string, brand: string, overrides: { pri
         id: 1, productId: 1, variantId: 1, slug, name, category: 'Bowls', categorySlug: 'bowls', price: 22.71, rating: 0, reviews: 0,
         image: '/storage/x.png', brand, available: false, stockStatus: 'out_of_stock', solutionTags: ['feeding'],
         pick: {
-            retailer: 'chewy', retailerName: 'Chewy', goUrl: 'https://api.petposture.com/go/pick/x', referencePrice: overrides.referencePrice ?? 25.99,
+            retailer: 'chewy', retailerName: 'Chewy', url: 'https://retailer.example/x', referencePrice: overrides.referencePrice ?? 25.99,
             priceCheckedDate: overrides.priceCheckedDate === undefined ? '2026-11-15' : overrides.priceCheckedDate, bestForBreeds: [], bestForNotes: [],
             ourTake: null, problem: null, approach: null, quickSpecs: [], pros: [], cons: [],
         },
@@ -61,7 +61,7 @@ describe('MentionedPicks', () => {
     it('has no cart, buy button or retailer link: it only opens the pick page', () => {
         const html = render([pickProduct('necoichi-bowl', 'Necoichi Tilted Elevated Bowl', 'Necoichi')]);
 
-        expect(html).not.toContain('/go/pick');
+        expect(html).not.toContain('https://retailer.example/pick');
         expect(html).not.toMatch(/add to cart|buy/i);
         expect(html.match(/<a /g)).toHaveLength(1);
     });

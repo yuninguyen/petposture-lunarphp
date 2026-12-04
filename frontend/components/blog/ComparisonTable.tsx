@@ -1,5 +1,7 @@
 import Image from 'next/image';
 import { ShieldAlert, Star } from 'lucide-react';
+import AffiliateBuyLink from '@/components/AffiliateBuyLink';
+import { isPublicRetailerLink } from '@/lib/affiliate-click';
 
 export type ComparisonItem = {
     id?: string;
@@ -9,18 +11,21 @@ export type ComparisonItem = {
     retailer: string;
     retailer_label?: string | null;
     retailer_logo?: string | null;
-    price_display: string;
-    price_cents?: number;
+    /** Null for every item while the API sends no price (its AffiliatePriceVisibility decides): the card then has no price. */
+    price_display?: string | null;
+    price_cents?: number | null;
     rating?: number | null;
     highlight?: string | null;
     pros?: string[];
     cons?: string[];
-    affiliate_url: string;
-    redirect_url?: string | null;
+    /** The retailer's own link, with the Associate tag where it applies; null when it is not a public web address. */
+    affiliate_url: string | null;
     in_house_match_url?: string | null;
 };
 
 export type ComparisonData = {
+    /** The post the items belong to: the click report names it with the item's position. */
+    post_id?: string | null;
     intro?: string | null;
     disclosure_shown: boolean;
     items: ComparisonItem[];
@@ -74,7 +79,7 @@ function Stars({ rating }: { rating: number }) {
     );
 }
 
-function ComparisonCard({ item }: { item: ComparisonItem }) {
+function ComparisonCard({ item, postId, index }: { item: ComparisonItem; postId?: string | null; index: number }) {
     const retailerLabel = item.retailer_label || item.retailer;
 
     return (
@@ -113,7 +118,7 @@ function ComparisonCard({ item }: { item: ComparisonItem }) {
                 </div>
             ) : null}
 
-            <div className="mb-3 text-[20px] font-bold text-primary">{formatPrice(item.price_display)}</div>
+            {item.price_display ? <div className="mb-3 text-[20px] font-bold text-primary">{formatPrice(item.price_display)}</div> : null}
 
             {(item.pros?.length || item.cons?.length) ? (
                 <ul className="mb-4 space-y-1 text-[12.5px] text-zinc-500">
@@ -139,14 +144,15 @@ function ComparisonCard({ item }: { item: ComparisonItem }) {
                         We carry a similar product
                     </a>
                 ) : null}
-                <a
-                    href={item.redirect_url || item.affiliate_url}
-                    target="_blank"
-                    rel="sponsored nofollow noopener"
-                    className="rounded-[3px] bg-secondary py-3 text-center text-[13px] font-bold uppercase tracking-widest text-ink transition-colors hover:bg-secondary-dark"
-                >
-                    View on {retailerLabel}
-                </a>
+                {isPublicRetailerLink(item.affiliate_url) ? (
+                    <AffiliateBuyLink
+                        href={item.affiliate_url}
+                        track={{ kind: 'comparison', post: postId ?? '', item: String(index) }}
+                        className="rounded-[3px] bg-secondary py-3 text-center text-[13px] font-bold uppercase tracking-widest text-ink transition-colors hover:bg-secondary-dark"
+                    >
+                        View on {retailerLabel}
+                    </AffiliateBuyLink>
+                ) : null}
             </div>
         </div>
     );
@@ -178,8 +184,8 @@ export default function ComparisonTable({ data }: { data: ComparisonData }) {
             ) : null}
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {data.items.map((item) => (
-                    <ComparisonCard key={item.id ?? item.product_name} item={item} />
+                {data.items.map((item, index) => (
+                    <ComparisonCard key={item.id ?? item.product_name} item={item} postId={data.post_id} index={index} />
                 ))}
             </div>
         </div>

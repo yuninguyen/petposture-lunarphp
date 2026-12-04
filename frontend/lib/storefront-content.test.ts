@@ -27,7 +27,7 @@ describe('storefront content fetchers', () => {
   it('keeps only four Picks and asks Next to revalidate them', async () => {
     vi.stubEnv('INTERNAL_API_URL', 'http://127.0.0.1:8001');
     const fetchMock = stubFetch({
-      '/api/products?per_page=100': { body: { data: [1, 2, 3, 4, 5, 6].map((id) => ({ id, pick: { goUrl: `/go/${id}` } })) } },
+      '/api/products?per_page=100': { body: { data: [1, 2, 3, 4, 5, 6].map((id) => ({ id, pick: { url: `https://retailer.example/${id}` } })) } },
     });
 
     const products = await fetchPicks();
@@ -46,7 +46,7 @@ describe('storefront content fetchers', () => {
           data: [
             { id: 1, name: 'Ordinary product', pick: null },
             { id: 2, name: 'No pick key at all' },
-            { id: 3, name: 'Pick with stock 0', available: false, stockStatus: 'out_of_stock', pick: { goUrl: '/go/3' } },
+            { id: 3, name: 'Pick with stock 0', available: false, stockStatus: 'out_of_stock', pick: { url: 'https://retailer.example/3' } },
           ],
         },
       },

@@ -6,6 +6,7 @@ import {
     formatPickDate,
     humanizeSlug,
     isPickPriceFresh,
+    offeredPickSorts,
     pickBreeds,
     pickCardPrice,
     pickCtaLabel,
@@ -29,7 +30,7 @@ import {
 const pick = (overrides: Partial<ProductPick> = {}): ProductPick => ({
     retailer: 'chewy',
     retailerName: 'Chewy',
-    goUrl: 'https://api.petposture.com/go/pick/necoichi-bowl',
+    url: 'https://retailer.example/necoichi-bowl',
     referencePrice: 49.96,
     priceCheckedDate: '2026-11-14',
     bestForBreeds: [],
@@ -71,29 +72,29 @@ describe('pickCtaLabel', () => {
 
 describe('pickMerchantCtaLabel', () => {
     it('names the second store from its network, the same way as the first button does', () => {
-        expect(pickMerchantCtaLabel({ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', goUrl: 'https://petposture.com/go/pick/x?retailer=second' })).toBe('Buy on PetSmart');
-        expect(pickMerchantCtaLabel({ id: 1, retailer: 'chewy', retailerName: 'Chewy', goUrl: '/go' })).toBe('Buy on Chewy');
-        expect(pickMerchantCtaLabel({ id: 1, retailer: 'amazon', retailerName: 'Amazon', goUrl: '/go' })).toBe('Buy on Amazon');
-        expect(pickMerchantCtaLabel({ id: 1, retailer: 'petco', retailerName: 'Petco', goUrl: '/go' })).toBe('View on Petco');
+        expect(pickMerchantCtaLabel({ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/x?retailer=second' })).toBe('Buy on PetSmart');
+        expect(pickMerchantCtaLabel({ id: 1, retailer: 'chewy', retailerName: 'Chewy', url: 'https://retailer.example/' })).toBe('Buy on Chewy');
+        expect(pickMerchantCtaLabel({ id: 1, retailer: 'amazon', retailerName: 'Amazon', url: 'https://retailer.example/' })).toBe('Buy on Amazon');
+        expect(pickMerchantCtaLabel({ id: 1, retailer: 'petco', retailerName: 'Petco', url: 'https://retailer.example/' })).toBe('View on Petco');
     });
 });
 
 describe('the price table', () => {
-    const second = (price: number | null, priceCheckedDate: string | null) => ({ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', goUrl: '/go?retailer=second', price, priceCheckedDate });
+    const second = (price: number | null, priceCheckedDate: string | null) => ({ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/?retailer=second', price, priceCheckedDate });
     const now = new Date('2026-11-21T12:00:00Z');
     const lower = (chewy: number, petsmart: number, chewyDate = '2026-11-21', petsmartDate = '2026-11-21') =>
-        pickLowerPrice(pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: chewyDate, merchants: [second(petsmart, petsmartDate)] }), null, false), now);
+        pickLowerPrice(pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: chewyDate, merchants: [second(petsmart, petsmartDate)] }), null, false, 'bowl'), now);
 
     it('has one row for one store and two, Chewy first, with a second store', () => {
-        expect(pickPriceRows(pick(), null, false).map((row) => row.key)).toEqual(['first']);
-        expect(pickPriceRows(pick({ merchants: [second(40.99, '2026-11-21')] }), null, false).map((row) => [row.key, row.name, row.price, row.checked])).toEqual([
+        expect(pickPriceRows(pick(), null, false, 'bowl').map((row) => row.key)).toEqual(['first']);
+        expect(pickPriceRows(pick({ merchants: [second(40.99, '2026-11-21')] }), null, false, 'bowl').map((row) => [row.key, row.name, row.price, row.checked])).toEqual([
             ['first', 'Chewy', '$49.96', '14 Nov 2026'],
             ['merchant-1', 'PetSmart', '$40.99', '21 Nov 2026'],
         ]);
     });
 
     it('names the main store from the Pick\'s own retailer, not Chewy: an Amazon Pick has an Amazon first row with its logo', () => {
-        const [first, ...rest] = pickPriceRows(pick({ retailer: 'amazon', retailerName: 'Amazon', goUrl: '/go/pick/rabbitgoo', referencePrice: 39.99, priceCheckedDate: '2026-11-21' }), null, false);
+        const [first, ...rest] = pickPriceRows(pick({ retailer: 'amazon', retailerName: 'Amazon', url: 'https://retailer.example/pick/rabbitgoo', referencePrice: 39.99, priceCheckedDate: '2026-11-21' }), null, false, 'bowl');
 
         expect(rest).toEqual([]);
         expect(first).toMatchObject({
@@ -102,17 +103,17 @@ describe('the price table', () => {
             logo: { src: '/images/retailers/amazon.png', width: 398, height: 120 },
             price: '$39.99',
             checked: '21 Nov 2026',
-            goUrl: '/go/pick/rabbitgoo',
+            url: 'https://retailer.example/pick/rabbitgoo',
             buttonLabel: 'Buy',
             ariaLabel: 'Buy on Amazon',
         });
         // a Chewy Pick keeps the Chewy logo and the Buy wording
-        expect(pickPriceRows(pick(), null, false)[0]).toMatchObject({ name: 'Chewy', logo: { src: '/images/retailers/chewy.png' }, buttonLabel: 'Buy' });
+        expect(pickPriceRows(pick(), null, false, 'bowl')[0]).toMatchObject({ name: 'Chewy', logo: { src: '/images/retailers/chewy.png' }, buttonLabel: 'Buy' });
     });
 
     it('gives every store the same short "Buy" on its button: a longer word spills out of the fixed 104px column', () => {
         for (const retailer of ['chewy', 'petsmart', 'amazon', 'walmart', 'petco', 'pet-supplies-plus']) {
-            const [row] = pickPriceRows(pick({ retailer, retailerName: null }), null, false);
+            const [row] = pickPriceRows(pick({ retailer, retailerName: null }), null, false, 'bowl');
 
             expect(row.buttonLabel, retailer).toBe('Buy');
             expect(row.buttonLabel.length).toBeLessThanOrEqual(3);
@@ -120,12 +121,12 @@ describe('the price table', () => {
     });
 
     it('finds each store\'s logo by its slug whatever the case, and names a store with no logo in text', () => {
-        expect(pickPriceRows(pick({ retailer: 'Amazon', retailerName: null }), null, false)[0]).toMatchObject({ name: 'Amazon', logo: { src: '/images/retailers/amazon.png' } });
-        expect(pickPriceRows(pick({ retailer: 'zooplus', retailerName: 'Zooplus' }), null, false)[0]).toMatchObject({ name: 'Zooplus', logo: null });
+        expect(pickPriceRows(pick({ retailer: 'Amazon', retailerName: null }), null, false, 'bowl')[0]).toMatchObject({ name: 'Amazon', logo: { src: '/images/retailers/amazon.png' } });
+        expect(pickPriceRows(pick({ retailer: 'zooplus', retailerName: 'Zooplus' }), null, false, 'bowl')[0]).toMatchObject({ name: 'Zooplus', logo: null });
     });
 
     it('takes Amazon as the second store too, with its own price and the same short Buy button', () => {
-        const rows = pickPriceRows(pick({ merchants: [{ id: 1, retailer: 'amazon', retailerName: 'Amazon', goUrl: '/go?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' }] }), null, false);
+        const rows = pickPriceRows(pick({ merchants: [{ id: 1, retailer: 'amazon', retailerName: 'Amazon', url: 'https://retailer.example/?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' }] }), null, false, 'bowl');
 
         expect(rows.map((row) => [row.key, row.name, row.price, row.buttonLabel])).toEqual([
             ['first', 'Chewy', '$49.96', 'Buy'],
@@ -135,34 +136,34 @@ describe('the price table', () => {
     });
 
     it('shows a price only with its date, and the first store follows the chosen variant', () => {
-        expect(pickPriceRows(pick({ priceCheckedDate: null }), null, false)[0].price).toBeNull();
-        const variant = { id: 2, label: 'Black', options: [], referencePrice: 52, goUrl: '/go?variant=2' };
-        const [first] = pickPriceRows(pick(), variant, true);
+        expect(pickPriceRows(pick({ priceCheckedDate: null }), null, false, 'bowl')[0].price).toBeNull();
+        const variant = { id: 2, label: 'Black', options: [], referencePrice: 52, url: 'https://retailer.example/?variant=2' };
+        const [first] = pickPriceRows(pick(), variant, true, 'bowl');
 
         expect(first.price).toBe('$52.00');
-        expect(first.goUrl).toBe('/go?variant=2');
+        expect(first.url).toBe('https://retailer.example/?variant=2');
     });
 
-    it('has no second row until the second store has both its price and its check date', () => {
-        for (const [price, date] of [[null, null], [40.99, null], [null, '2026-11-21']] as const) {
-            const rows = pickPriceRows(pick({ merchants: [second(price, date)] }), null, false);
+    it('gives the second store its row and button whether or not it has a price and a check date', () => {
+        for (const [price, date] of [[null, null], [40.99, null], [null, '2026-11-21'], [40.99, '2026-11-21']] as const) {
+            const rows = pickPriceRows(pick({ merchants: [second(price, date)] }), null, false, 'bowl');
 
-            expect(rows.map((row) => row.key), `${price} ${date}`).toEqual(['first']);
+            expect(rows.map((row) => row.key), `${price} ${date}`).toEqual(['first', 'merchant-1']);
         }
-        // an API that predates the price fields (no price, no date at all) is the same as none entered
-        expect(pickPriceRows(pick({ merchants: [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', goUrl: '/go?retailer=second' }] }), null, false)).toHaveLength(1);
-        // and with a variant chooser the row still needs them, then keeps only its button
-        const variant = { id: 1, label: 'Camo', options: [], referencePrice: 45.95, goUrl: '/go?variant=1' };
-        expect(pickPriceRows(pick({ merchants: [second(null, null)] }), variant, true)).toHaveLength(1);
-        expect(pickPriceRows(pick({ merchants: [second(40.99, '2026-11-21')] }), variant, true)).toHaveLength(2);
+        // an API that sends no price fields at all still gives the store its button
+        expect(pickPriceRows(pick({ merchants: [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/?retailer=second' }] }), null, false, 'bowl')).toHaveLength(2);
+        // with a variant chooser the store keeps only its button, and nothing is compared
+        const variant = { id: 1, label: 'Camo', options: [], referencePrice: 45.95, url: 'https://retailer.example/?variant=1' };
+        expect(pickPriceRows(pick({ merchants: [second(null, null)] }), variant, true, 'bowl')).toHaveLength(2);
+        expect(pickPriceRows(pick({ merchants: [second(40.99, '2026-11-21')] }), variant, true, 'bowl')[1]).toMatchObject({ price: null, checked: null });
     });
 
     it('gives the second store no price while the reader can choose between variants', () => {
-        const variant = { id: 1, label: 'Camo', options: [], referencePrice: 45.95, goUrl: '/go?variant=1' };
-        const rows = pickPriceRows(pick({ merchants: [second(40.99, '2026-11-21')] }), variant, true);
+        const variant = { id: 1, label: 'Camo', options: [], referencePrice: 45.95, url: 'https://retailer.example/?variant=1' };
+        const rows = pickPriceRows(pick({ merchants: [second(40.99, '2026-11-21')] }), variant, true, 'bowl');
 
         expect(rows[1].price).toBeNull();
-        expect(rows[1].goUrl).toBe('/go?retailer=second');
+        expect(rows[1].url).toBe('https://retailer.example/?retailer=second');
         expect(pickLowerPrice(rows, now)).toEqual({});
     });
 
@@ -192,7 +193,7 @@ describe('the price table', () => {
     });
 
     it('has no comparison for a single store', () => {
-        expect(pickLowerPrice(pickPriceRows(pick(), null, false), now)).toEqual({});
+        expect(pickLowerPrice(pickPriceRows(pick(), null, false, 'bowl'), now)).toEqual({});
     });
 
     it('reads the product from the colour and size of the quick specs', () => {
@@ -205,6 +206,16 @@ describe('the price table', () => {
         expect(pickVariantLine(specs(['Size', '12 to 17-in chest']))).toBe('12 to 17-in chest');
         expect(pickVariantLine(specs(['Material', 'Nylon']))).toBeNull();
         expect(pickVariantLine(pick())).toBeNull();
+    });
+});
+
+describe('an Amazon store', () => {
+    const amazon = { id: 7, retailer: 'amazon', retailerName: 'Amazon', url: 'https://www.amazon.com/dp/B0', price: null, priceCheckedDate: null };
+
+    it('keeps its row and button, without a price, like every other store', () => {
+        const rows = pickPriceRows(pick({ merchants: [amazon] }), null, false, 'bowl');
+
+        expect(rows.map((row) => [row.key, row.price, row.checked, row.url])).toContainEqual(['merchant-7', null, null, amazon.url]);
     });
 });
 
@@ -511,35 +522,50 @@ describe('relatedPicks', () => {
     });
 });
 
+describe('the sorts a Picks list offers', () => {
+    const product = (referencePrice: number | null): PickProduct => ({ id: 1, name: 'Bowl', pick: pick({ referencePrice }) }) as unknown as PickProduct;
+    const values = (picks: PickProduct[]) => offeredPickSorts(picks).map((option) => option.value);
+
+    it('leaves the two price sorts out while no Pick shows a price, so they never sort by name under a price label', () => {
+        expect(values([product(null), product(null)])).toEqual(['featured', 'newest', 'name-asc', 'name-desc']);
+    });
+
+    it('offers the price sorts once some Pick shows a price', () => {
+        expect(values([product(null), product(40)])).toEqual(['featured', 'price-asc', 'price-desc', 'newest', 'name-asc', 'name-desc']);
+    });
+});
+
 describe('a list of stores', () => {
     const store = (id: number, retailer: string, retailerName: string, price: number | null, priceCheckedDate: string | null, retailerLogo: string | null = null) =>
-        ({ id, retailer, retailerName, retailerLogo, goUrl: `/go?merchant=${id}`, price, priceCheckedDate });
+        ({ id, retailer, retailerName, retailerLogo, url: `https://retailer.example/?merchant=${id}`, price, priceCheckedDate });
     const now = new Date('2026-11-21T12:00:00Z');
     const rowsFor = (chewy: number, ...others: [number, number | null][]) =>
-        pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: '2026-11-21', merchants: others.map(([id, price]) => store(id, `shop-${id}`, `Shop ${id}`, price, price === null ? null : '2026-11-21')) }), null, false);
+        pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: '2026-11-21', merchants: others.map(([id, price]) => store(id, `shop-${id}`, `Shop ${id}`, price, price === null ? null : '2026-11-21')) }), null, false, 'bowl');
 
     it('has one row per store, in the order the admin put them, each keyed by its own id', () => {
-        const rows = pickPriceRows(pick({ merchants: [store(8, 'amazon', 'Amazon', 39.99, '2026-11-21'), store(5, 'petsmart', 'PetSmart', 40.99, '2026-11-20'), store(9, 'petco', 'Petco', 44, '2026-11-19')] }), null, false);
+        const rows = pickPriceRows(pick({ merchants: [store(8, 'amazon', 'Amazon', 39.99, '2026-11-21'), store(5, 'petsmart', 'PetSmart', 40.99, '2026-11-20'), store(9, 'petco', 'Petco', 44, '2026-11-19')] }), null, false, 'bowl');
 
-        expect(rows.map((row) => [row.key, row.name, row.price, row.goUrl])).toEqual([
-            ['first', 'Chewy', '$49.96', 'https://api.petposture.com/go/pick/necoichi-bowl'],
-            ['merchant-8', 'Amazon', '$39.99', '/go?merchant=8'],
-            ['merchant-5', 'PetSmart', '$40.99', '/go?merchant=5'],
-            ['merchant-9', 'Petco', '$44.00', '/go?merchant=9'],
+        expect(rows.map((row) => [row.key, row.name, row.price, row.url])).toEqual([
+            ['first', 'Chewy', '$49.96', 'https://retailer.example/necoichi-bowl'],
+            ['merchant-8', 'Amazon', '$39.99', 'https://retailer.example/?merchant=8'],
+            ['merchant-5', 'PetSmart', '$40.99', 'https://retailer.example/?merchant=5'],
+            ['merchant-9', 'Petco', '$44.00', 'https://retailer.example/?merchant=9'],
         ]);
         expect(rows.map((row) => row.buttonLabel)).toEqual(['Buy', 'Buy', 'Buy', 'Buy']);
         expect(rows.map((row) => row.ariaLabel)).toEqual(['Buy on Chewy', 'Buy on Amazon', 'Buy on PetSmart', 'View on Petco']);
     });
 
-    it('leaves out a store that has no price or no check date, and keeps the others', () => {
-        const rows = pickPriceRows(pick({ merchants: [store(1, 'amazon', 'Amazon', null, null), store(2, 'petsmart', 'PetSmart', 40.99, '2026-11-21'), store(3, 'petco', 'Petco', 44, null)] }), null, false);
+    it('keeps every store, with or without a price or a check date', () => {
+        const rows = pickPriceRows(pick({ merchants: [store(1, 'amazon', 'Amazon', null, null), store(2, 'petsmart', 'PetSmart', 40.99, '2026-11-21'), store(3, 'petco', 'Petco', 44, null)] }), null, false, 'bowl');
 
-        expect(rows.map((row) => row.key)).toEqual(['first', 'merchant-2']);
+        expect(rows.map((row) => row.key)).toEqual(['first', 'merchant-1', 'merchant-2', 'merchant-3']);
+        // a price cell is drawn only for a store the API sent both a price and its date for (here the first and store 2)
+        expect(rows.filter((row) => row.price !== null).map((row) => row.key)).toEqual(['first', 'merchant-2']);
     });
 
     it('treats a missing list like an empty one', () => {
-        expect(pickPriceRows(pick({ merchants: undefined }), null, false)).toHaveLength(1);
-        expect(pickPriceRows(pick({ merchants: [] }), null, false)).toHaveLength(1);
+        expect(pickPriceRows(pick({ merchants: undefined }), null, false, 'bowl')).toHaveLength(1);
+        expect(pickPriceRows(pick({ merchants: [] }), null, false, 'bowl')).toHaveLength(1);
     });
 
     it('uses the logo chosen in the admin before the site\'s own, and the site\'s own before the name', () => {
@@ -550,7 +576,7 @@ describe('a list of stores', () => {
                 store(2, 'petsmart', 'PetSmart', 40.99, '2026-11-21'),
                 store(3, 'zooplus', 'Zooplus', 41.5, '2026-11-21'),
             ],
-        }), null, false);
+        }), null, false, 'bowl');
 
         expect(rows[0].logo).toEqual({ src: 'https://cdn.example.test/chewy-new.png', width: null, height: null });
         expect(rows[1].logo).toEqual({ src: 'https://cdn.example.test/amazon-new.svg', width: null, height: null });
@@ -564,7 +590,7 @@ describe('a list of stores', () => {
     });
 
     it('marks the cheapest of three even when it is not next to the first: Amazon $36.99 against PetSmart $40.99', () => {
-        const rows = pickPriceRows(pick({ referencePrice: 49.99, priceCheckedDate: '2026-11-21', merchants: [store(1, 'petsmart', 'PetSmart', 40.99, '2026-11-21'), store(2, 'amazon', 'Amazon', 36.99, '2026-11-21')] }), null, false);
+        const rows = pickPriceRows(pick({ referencePrice: 49.99, priceCheckedDate: '2026-11-21', merchants: [store(1, 'petsmart', 'PetSmart', 40.99, '2026-11-21'), store(2, 'amazon', 'Amazon', 36.99, '2026-11-21')] }), null, false, 'bowl');
 
         expect(pickLowerPrice(rows, now)).toEqual({ 'merchant-2': '$4.00' });
     });
@@ -582,14 +608,14 @@ describe('a list of stores', () => {
     });
 
     it('compares only the prices that are current: a stale store is neither marked nor used as the price to beat', () => {
-        const stale = (chewyDate: string) => pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: chewyDate, merchants: [store(1, 'a', 'A', 40, '2026-09-01'), store(2, 'b', 'B', 44, '2026-11-21'), store(3, 'c', 'C', 47, '2026-11-20')] }), null, false);
+        const stale = (chewyDate: string) => pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: chewyDate, merchants: [store(1, 'a', 'A', 40, '2026-09-01'), store(2, 'b', 'B', 44, '2026-11-21'), store(3, 'c', 'C', 47, '2026-11-20')] }), null, false, 'bowl');
 
         // A is the cheapest but its check is old: B (44) is compared with C (47)
         expect(pickLowerPrice(stale('2026-11-21'), now)).toEqual({ 'merchant-2': '$3.00' });
         // the first store's own check being old takes it out as well
         expect(pickLowerPrice(stale('2026-09-01'), now)).toEqual({ 'merchant-2': '$3.00' });
         // one current price is nothing to compare with
-        expect(pickLowerPrice(pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: '2026-09-01', merchants: [store(1, 'a', 'A', 40, '2026-11-21')] }), null, false), now)).toEqual({});
+        expect(pickLowerPrice(pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: '2026-09-01', merchants: [store(1, 'a', 'A', 40, '2026-11-21')] }), null, false, 'bowl'), now)).toEqual({});
     });
 });
 

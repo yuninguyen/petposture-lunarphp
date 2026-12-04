@@ -68,10 +68,10 @@ test('sitemap lists each Pick at /picks/<slug>, with no stock check and no ordin
             async json() {
                 return {
                     data: [
-                        { slug: 'necoichi-bowl', categorySlug: 'bowls', updated_at: '2026-11-15T10:00:00Z', stockStatus: 'out_of_stock', available: false, pick: { goUrl: 'https://api.test/go/pick/necoichi-bowl' } },
+                        { slug: 'necoichi-bowl', categorySlug: 'bowls', updated_at: '2026-11-15T10:00:00Z', stockStatus: 'out_of_stock', available: false, pick: { url: 'https://api.test/go/pick/necoichi-bowl' } },
                         { slug: 'ordinary-product', categorySlug: 'bowls', pick: null },
                         { slug: 'no-pick-key', categorySlug: 'bowls' },
-                        { categorySlug: 'bowls', pick: { goUrl: 'https://api.test/go/pick/x' } },
+                        { categorySlug: 'bowls', pick: { url: 'https://api.test/go/pick/x' } },
                     ],
                     meta: { last_page: 1 },
                 };
@@ -152,7 +152,7 @@ test('sitemap paginates products and carries valid updated timestamps', async ()
     const products = Array.from({ length: 201 }, (_, index) => ({
         slug: `product-${index + 1}`,
         categorySlug: 'feeding',
-        pick: { goUrl: `https://api.test/go/pick/product-${index + 1}` },
+        pick: { url: `https://api.test/go/pick/product-${index + 1}` },
         updated_at: `2026-08-${String((index % 9) + 1).padStart(2, '0')}T12:00:00Z`,
     }));
     const posts = [

@@ -28,7 +28,7 @@ describe('retailerLinkError', () => {
 describe('createProductPayload', () => {
   it('drops a link typed before switching to Shop, and trims the link of a Pick', () => {
     expect(createProductPayload({ name: 'A', kind: 'shop', external_url: 'https://www.chewy.com/a' })).toEqual({ name: 'A', kind: 'shop', external_url: '' });
-    expect(createProductPayload({ name: 'A', kind: 'pick', external_url: '  https://www.chewy.com/a  ' })).toEqual({ name: 'A', kind: 'pick', external_url: 'https://www.chewy.com/a' });
+    expect(createProductPayload({ name: 'A', kind: 'pick', external_url: '  https://www.chewy.com/a  ' })).toEqual({ name: 'A', kind: 'pick', external_url: 'https://www.chewy.com/a', base_price: '0' });
   });
 });
 
@@ -77,7 +77,7 @@ describe('variantFieldsFor', () => {
     expect(handles(variantFieldsFor(all, false))).toEqual(['variant_note']);
   });
 
-  it('keeps them on a Pick', () => {
-    expect(handles(variantFieldsFor(all, true))).toEqual(['variant_note', 'external_url', 'reference_price']);
+  it('keeps the retailer link of a variant on a Pick, but no longer shows its reference price (typed in by hand)', () => {
+    expect(handles(variantFieldsFor(all, true))).toEqual(['variant_note', 'external_url']);
   });
 });

@@ -31,9 +31,12 @@ export function retailerLinkError(value: string): string | null {
   return isWebUrl(value) ? null : 'products.validation.pick_link_invalid';
 }
 
-/** What is sent to create a product: a Shop product has no retailer link, even if one was typed before the kind was switched. */
-export function createProductPayload<T extends { kind: ProductKind; external_url: string }>(values: T): T {
-  return values.kind === 'shop' ? { ...values, external_url: '' } : { ...values, external_url: values.external_url.trim() };
+/**
+ * What is sent to create a product: a Shop product has no retailer link, even if one was typed before the kind was
+ * switched. A Pick has no price of ours, so it is created with 0 (never shown), even if one was typed before switching.
+ */
+export function createProductPayload<T extends { kind: ProductKind; external_url: string; base_price?: string }>(values: T): T {
+  return values.kind === 'shop' ? { ...values, external_url: '' } : { ...values, external_url: values.external_url.trim(), base_price: '0' };
 }
 
 /** The product fields to show: a Pick shows all of them with the retailer link required, a Shop product hides the Pick ones. */
@@ -43,7 +46,15 @@ export function productFieldsFor(definitions: AttributeDefinition[], isPick: boo
   return definitions.map((definition) => (definition.handle === 'external_url' ? { ...definition, required: true } : definition));
 }
 
-/** The variant fields to show: the retailer link and price of a variant only belong to a Pick. */
+/**
+ * A variant's reference price was typed in by hand, so it is no longer entered: a Pick's variant form leaves it out (the
+ * stored value is kept, see VariantEditModal). The retailer link of a variant still belongs to a Pick.
+ */
+export const VARIANT_PRICE_HANDLES = ['reference_price'];
+
+/** The variant fields to show: the retailer link of a variant only belongs to a Pick, and no variant price is typed in. */
 export function variantFieldsFor(definitions: AttributeDefinition[], isPick: boolean): AttributeDefinition[] {
-  return isPick ? definitions : definitions.filter((definition) => !PICK_VARIANT_HANDLES.includes(definition.handle));
+  if (!isPick) return definitions.filter((definition) => !PICK_VARIANT_HANDLES.includes(definition.handle));
+
+  return definitions.filter((definition) => !VARIANT_PRICE_HANDLES.includes(definition.handle));
 }

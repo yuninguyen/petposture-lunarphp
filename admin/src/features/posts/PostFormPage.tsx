@@ -305,7 +305,8 @@ export function PostFormPage() {
           retailer: item.retailer ?? '',
           highlight: item.highlight ?? undefined,
           in_stock: item.in_stock,
-          price_display: (item.price_display ?? '').replace(/[^0-9.]/g, ''),
+          // Kept exactly as stored: the form no longer edits it, and a save must not change it.
+          price_display: item.price_display ?? '',
           price_cents: item.price_cents ?? undefined,
           rating: item.rating ?? undefined,
           affiliate_url: item.affiliate_url,
@@ -434,8 +435,8 @@ export function PostFormPage() {
       // `nullable|date` rule rejects "" — send null instead. The time typed is Eastern; the server gets the UTC moment.
       published_at: easternInputToUtcIso(values.published_at),
       // Same "" vs null issue as published_at: metadata.source_url/checked_at
-      // are only required_with price/rating, but an empty string still fails
-      // their `url`/date-format rules on items that don't have either.
+      // are optional, but an empty string still fails their `url`/date-format
+      // rules, so an unset one is sent as undefined.
       comparison_items: values.comparison_items?.map((item) => ({
         ...item,
         metadata: {

@@ -21,7 +21,7 @@ class StorefrontAssetParityTest extends TestCase
         // Real controller + installed URL generator; cached public values avoid DB writes.
         foreach (['shop_name', 'shop_logo', 'shop_favicon', 'admin_logo', 'admin_favicon', 'shop_description',
             'default_currency', 'currency_symbol', 'social_facebook', 'social_instagram', 'social_twitter',
-            'social_tiktok', 'social_pinterest', 'social_youtube', 'business_phone', 'business_address', 'google_analytics_id'] as $key) {
+            'social_tiktok', 'social_pinterest', 'social_youtube', 'business_phone', 'business_address', 'google_analytics_id', 'amazon_associate_tag'] as $key) {
             Cache::put('setting:'.$key, ['exists' => true, 'value' => $key === 'shop_logo' ? 'logos/relative.svg' : null]);
         }
         $cases = [

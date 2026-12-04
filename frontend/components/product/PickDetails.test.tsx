@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Product, ProductPick } from '../../types/shop';
 import { PickDetails } from './PickDetails';
 
-const GO_URL = 'https://api.petposture.com/go/pick/necoichi-bowl';
+const GO_URL = 'https://retailer.example/necoichi-bowl';
 const OUR_TAKE = "Based on the seller's description and customer reviews — we haven't tested this ourselves.";
 
 const pickData = (overrides: Partial<ProductPick> = {}): ProductPick => ({
     retailer: 'chewy',
     retailerName: 'Chewy',
-    goUrl: GO_URL,
+    url: GO_URL,
     referencePrice: 49.96,
     priceCheckedDate: '2026-11-14',
     bestForBreeds: ['french-bulldog', 'pug'],
@@ -50,7 +50,7 @@ const product = (pick: ProductPick = pickData(), overrides: Partial<Product> = {
 
 const related = (slug: string, name: string): Product => ({
     id: 2, productId: 2, variantId: 20, slug, name, category: 'Bowls', categorySlug: 'bowls',
-    price: 10, rating: 0, reviews: 0, image: `/storage/${slug}.png`, pick: pickData({ goUrl: `https://api.petposture.com/go/pick/${slug}` }),
+    price: 10, rating: 0, reviews: 0, image: `/storage/${slug}.png`, pick: pickData({ url: `https://retailer.example/${slug}` }),
 } as Product);
 
 // "Lower price · " is its own span so a phone can hide it; the tests below read the line as the one sentence a wide
@@ -78,7 +78,7 @@ describe('PickDetails', () => {
 
     it('has exactly one primary button, opening the tracked link in a new tab with the affiliate rel', () => {
         const html = render();
-        const anchors = html.match(/<a [^>]*rel="sponsored noopener"[^>]*>[\s\S]*?<\/a>/g) ?? [];
+        const anchors = html.match(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/g) ?? [];
 
         expect(anchors).toHaveLength(1);
         expect(anchors[0]).toContain(`href="${GO_URL}"`);
@@ -91,7 +91,7 @@ describe('PickDetails', () => {
 
     it('makes each Buy button 36px high with small text, not the taller sizes of the single buy box', () => {
         const html = render();
-        const anchor = html.match(/<a [^>]*rel="sponsored noopener"[^>]*>/)?.[0] ?? '';
+        const anchor = html.match(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>/)?.[0] ?? '';
 
         expect(anchor).toContain('h-[36px]');
         expect(anchor).toContain('text-[0.78rem]');
@@ -102,18 +102,18 @@ describe('PickDetails', () => {
     // The Muse mock ends the button with the diagonal "opens elsewhere" arrow (up and to the right), not a plain →.
     it('ends the button with the diagonal up-right arrow of the design, hidden from screen readers', () => {
         const html = render();
-        const anchor = html.match(/<a [^>]*rel="sponsored noopener"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+        const anchor = html.match(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
 
         expect(anchor).toMatch(/>Buy<svg [^>]*aria-hidden="true"[^>]*><path d="M7 17L17 7M9 7h8v8"><\/path><\/svg><\/a>$/);
         expect(anchor).not.toContain('→');
     });
 
     // A Pick sold only on Amazon: the main retailer is Amazon, so the first row is its row, not Chewy's.
-    const AMAZON_GO = 'https://petposture.com/go/pick/rabbitgoo-harness';
+    const AMAZON_GO = 'https://retailer.example/rabbitgoo-harness';
     const amazonPick = (overrides: Partial<ProductPick> = {}) =>
-        pickData({ retailer: 'amazon', retailerName: 'Amazon', goUrl: AMAZON_GO, referencePrice: 39.99, priceCheckedDate: '2026-11-21', ...overrides });
+        pickData({ retailer: 'amazon', retailerName: 'Amazon', url: AMAZON_GO, referencePrice: 39.99, priceCheckedDate: '2026-11-21', ...overrides });
 
-    it('an Amazon-only Pick has one row: the Amazon logo, its price and check date, and a Buy button through /go', () => {
+    it('an Amazon-only Pick has one row: the Amazon logo, its price and check date, and a Buy button straight to the retailer', () => {
         const html = render(product(amazonPick()));
         const [button] = anchors(html);
 
@@ -127,13 +127,13 @@ describe('PickDetails', () => {
         expect(html).toContain('>$39.99<');
         expect(html).toContain('21 Nov 2026');
         // the same short "Buy" as every store (a longer word would not fit the 104px column); the link is the plain
-        // /go one, never the second-retailer one
+        // the first store's own link, never the second-retailer one
         expect(anchors(html)).toHaveLength(1);
         expect(button).toContain('aria-label="Buy on Amazon"');
         expect(button).toContain('>Buy<');
         expect(html).not.toContain('Check Price');
         expect(button).toContain(`href="${AMAZON_GO}"`);
-        expect(button).toContain('rel="sponsored noopener"');
+        expect(button).toContain('rel="sponsored nofollow noopener"');
         expect(button).toContain('target="_blank"');
         expect(html).not.toContain('retailer=second');
         expect(html).not.toContain('PetSmart');
@@ -160,7 +160,7 @@ describe('PickDetails', () => {
         const html = render(product(pickData({
             referencePrice: 64.99,
             priceCheckedDate: '2026-11-17',
-            merchants: [{ id: 1, retailer: 'amazon', retailerName: 'Amazon', goUrl: `${GO_URL}?retailer=second`, price: 40.99, priceCheckedDate: '2026-11-21' }],
+            merchants: [{ id: 1, retailer: 'amazon', retailerName: 'Amazon', url: `${GO_URL}?retailer=second`, price: 40.99, priceCheckedDate: '2026-11-21' }],
         })));
         const [chewy, amazon] = anchors(html);
 
@@ -184,8 +184,8 @@ describe('PickDetails', () => {
             priceCheckedDate: '2026-11-21',
             retailerLogo: 'https://cdn.example.test/chewy-new.png',
             merchants: [
-                { id: 1, retailer: 'amazon', retailerName: 'Amazon', goUrl: `${GO_URL}?merchant=1`, price: 59.99, priceCheckedDate: '2026-11-21' },
-                { id: 2, retailer: 'zooplus', retailerName: 'Zooplus', retailerLogo: 'https://cdn.example.test/zooplus.svg', goUrl: `${GO_URL}?merchant=2`, price: 70, priceCheckedDate: '2026-11-21' },
+                { id: 1, retailer: 'amazon', retailerName: 'Amazon', url: `${GO_URL}?merchant=1`, price: 59.99, priceCheckedDate: '2026-11-21' },
+                { id: 2, retailer: 'zooplus', retailerName: 'Zooplus', retailerLogo: 'https://cdn.example.test/zooplus.svg', url: `${GO_URL}?merchant=2`, price: 70, priceCheckedDate: '2026-11-21' },
             ],
         })));
         const links = anchors(html);
@@ -209,7 +209,7 @@ describe('PickDetails', () => {
         const html = render(product(amazonPick({
             referencePrice: 59.99,
             priceCheckedDate: '2026-11-20',
-            merchants: [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', goUrl: `${AMAZON_GO}?retailer=second`, price: 40.99, priceCheckedDate: '2026-11-21' }],
+            merchants: [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: `${AMAZON_GO}?retailer=second`, price: 40.99, priceCheckedDate: '2026-11-21' }],
         })));
 
         expect(html.indexOf('alt="Amazon"')).toBeLessThan(html.indexOf('alt="PetSmart"'));
@@ -230,9 +230,9 @@ describe('PickDetails', () => {
     });
 
     // A second store only has a row once its price and the date it was checked are both entered.
-    const PETSMART = { id: 7, retailer: 'petsmart', retailerName: 'PetSmart', goUrl: 'https://petposture.com/go/pick/necoichi-bowl?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' };
+    const PETSMART = { id: 7, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/necoichi-bowl?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' };
     const priced = (price: number | null, priceCheckedDate: string | null) => ({ ...PETSMART, price, priceCheckedDate });
-    const anchors = (html: string) => [...html.matchAll(/<a [^>]*rel="sponsored noopener"[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
+    const anchors = (html: string) => [...html.matchAll(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
 
     // The table says "recent" from today's date, so the date is fixed here (the page passes the real one).
     const today = (iso: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${iso}T12:00:00Z`) });
@@ -250,10 +250,10 @@ describe('PickDetails', () => {
         expect(petsmart).toContain('aria-label="Buy on PetSmart"');
         expect(html.indexOf('aria-label="Buy on Chewy"')).toBeLessThan(html.indexOf('aria-label="Buy on PetSmart"'));
         expect(html.indexOf('aria-label="Buy on PetSmart"')).toBeLessThan(html.indexOf('PetPosture may earn a commission'));
-        // it goes through /go like the first button, opens a new tab and carries the same rel
-        expect(petsmart).toContain('href="https://petposture.com/go/pick/necoichi-bowl?retailer=second"');
+        // it goes straight to the retailer like the first button, opens a new tab and carries the same rel
+        expect(petsmart).toContain('href="https://retailer.example/necoichi-bowl?retailer=second"');
         expect(petsmart).toContain('target="_blank"');
-        expect(petsmart).toContain('rel="sponsored noopener"');
+        expect(petsmart).toContain('rel="sponsored nofollow noopener"');
     });
 
     it('draws every Buy button solid orange, the same size, with no outline button', () => {
@@ -289,7 +289,7 @@ describe('PickDetails', () => {
         expect(html).toContain('>$40.99<');
         expect(html).toContain('21 Nov 2026');
         expect(html.indexOf('$64.99')).toBeLessThan(html.indexOf('$40.99'));
-        expect(html).toContain('Compare prices');
+        expect(html).toContain('Where to buy');
     });
 
     it('marks the cheaper store with a peach block and a "Lower price" line under its row', () => {
@@ -347,20 +347,19 @@ describe('PickDetails', () => {
         expect(furhaven(64.99, '2026-10-22', 40.99, '2026-11-21')).toContain('Lower price');
     });
 
-    it('leaves the PetSmart row out altogether, button included, until its price and date are both entered', () => {
+    it('shows the PetSmart row and its button whether or not its price and date are entered, and no price without both', () => {
         today('2026-11-21');
 
         for (const [price, date] of [[null, null], [40.99, null], [null, '2026-11-21']] as const) {
             const html = furhaven(64.99, '2026-11-17', price, date);
 
-            expect(anchors(html), `${price} ${date}`).toHaveLength(1);
-            expect(html).not.toContain('PetSmart');
-            expect(html).not.toContain('retailer=second');
+            // two stores, each with its own button; the PetSmart one has no price, so no comparison
+            expect(anchors(html), `${price} ${date}`).toHaveLength(2);
+            expect(html).toContain('aria-label="Buy on PetSmart"');
             expect(html).not.toContain('40.99');
             expect(html).not.toContain('Lower price');
             expect(html).not.toContain('FDF2EA');
-            // one store again, so the one-link wording and a single Chewy row
-            expect(html).toContain('if you buy through this link,');
+            expect(html).toContain('buy through these links,');
         }
     });
 
@@ -376,8 +375,8 @@ describe('PickDetails', () => {
     it('does not compare prices once the reader can choose between variants, and gives PetSmart no price then', () => {
         today('2026-11-21');
         const variants = [
-            { id: 1, label: 'Mist Gray', options: [{ name: 'Colour', value: 'Mist Gray' }], referencePrice: 64.99, goUrl: `${GO_URL}?variant=1` },
-            { id: 2, label: 'Black', options: [{ name: 'Colour', value: 'Black' }], referencePrice: 64.99, goUrl: `${GO_URL}?variant=2` },
+            { id: 1, label: 'Mist Gray', options: [{ name: 'Colour', value: 'Mist Gray' }], referencePrice: 64.99, url: `${GO_URL}?variant=1` },
+            { id: 2, label: 'Black', options: [{ name: 'Colour', value: 'Black' }], referencePrice: 64.99, url: `${GO_URL}?variant=2` },
         ];
         const html = render(product(pickData({ referencePrice: 64.99, priceCheckedDate: '2026-11-17', variants, merchants: [priced(40.99, '2026-11-21')] })));
 
@@ -386,10 +385,10 @@ describe('PickDetails', () => {
         expect(html).not.toContain('Lower price');
         expect(html).toContain('aria-label="Buy on PetSmart"');
 
-        // with the chooser too, a PetSmart row needs its price and date entered before it appears at all
+        // with the chooser too, the PetSmart row keeps its button even without a price or date
         const unpriced = render(product(pickData({ referencePrice: 64.99, priceCheckedDate: '2026-11-17', variants, merchants: [priced(null, null)] })));
-        expect(unpriced).not.toContain('PetSmart');
-        expect(anchors(unpriced)).toHaveLength(1);
+        expect(unpriced).toContain('aria-label="Buy on PetSmart"');
+        expect(anchors(unpriced)).toHaveLength(2);
     });
 
     it('lines the columns up: one shared grid with a fixed 104px Buy column, and the header and every row, the tinted one included, are subgrids of it', () => {
@@ -595,7 +594,7 @@ describe('PickDetails', () => {
     it('shows the price as the retailer price with the date it was checked, never the site price', () => {
         const html = render();
 
-        expect(html).toContain('Compare prices');
+        expect(html).toContain('Where to buy');
         expect(html).toContain('>$49.96<');
         expect(html).toContain('14 Nov 2026');
         expect(html).not.toContain('22.71');

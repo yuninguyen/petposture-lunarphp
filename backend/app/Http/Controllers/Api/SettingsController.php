@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\AmazonAssociates;
 use App\Traits\HttpResponses;
 
 class SettingsController extends Controller
@@ -46,6 +47,10 @@ class SettingsController extends Controller
             ],
             'analytics' => [
                 'google_analytics_id' => setting('google_analytics_id'),
+            ],
+            // Only whether the Amazon Associate tag is set: the footer then carries the Associates disclosure.
+            'affiliate' => [
+                'amazon_associate_tag_set' => AmazonAssociates::configuredTag() !== null,
             ],
         ]);
     }

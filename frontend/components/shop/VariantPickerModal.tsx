@@ -120,7 +120,7 @@ function PickerDialog({ product, onClose, onAdd }: Omit<VariantPickerModalProps,
                     <div className="min-w-0">
                         <p className="line-clamp-2 text-sm font-semibold text-primary">{product.name}</p>
                         <p className="mt-1 flex items-baseline gap-2">
-                            <span className="text-lg font-bold text-primary">${price.toFixed(2)}</span>
+                            {price != null && <span className="text-lg font-bold text-primary">${price.toFixed(2)}</span>}
                             {oldPrice ? <span className="text-sm text-zinc-300 line-through">${oldPrice.toFixed(2)}</span> : null}
                         </p>
                     </div>

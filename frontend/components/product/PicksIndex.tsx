@@ -5,6 +5,7 @@ import {
     filterPicksBySolution,
     formatPickDate,
     humanizeSlug,
+    offeredPickSorts,
     pickBreeds,
     pickListStats,
     pickSolutions,
@@ -49,8 +50,8 @@ const HOW_WE_CHOOSE = [
     },
     {
         icon: Check,
-        title: '3 · Priced and dated, every time',
-        text: 'A price on a card is the retailer’s price we checked, with the date next to it — never presented as our own price, and dropped once that check gets old. Prices change, so the full pick page tells you to re-check before ordering.',
+        title: '3 · Check the price at the store',
+        text: 'Prices change often, so we don’t list them. See the retailer for the current price.',
     },
 ];
 
@@ -76,7 +77,10 @@ export function PicksIndex({
 }) {
     const breeds = pickBreeds(allPicks);
     const solutions = pickSolutions(allPicks);
-    const picks = sortPicks(searchPicks(filterPicksBySolution(filterPicksByBreed(allPicks, breed), solution), q), sort);
+    // A sort that is not offered (a price sort while no price is shown) is the default, so the menu and the list agree.
+    const sorts = offeredPickSorts(allPicks);
+    const activeSort: PickSort = sorts.some((option) => option.value === sort) ? sort : 'featured';
+    const picks = sortPicks(searchPicks(filterPicksBySolution(filterPicksByBreed(allPicks, breed), solution), q), activeSort);
     const paged = paginatePicks(picks, page);
     const stats = pickListStats(allPicks);
     const breedName = breed ? humanizeSlug(breed) : null;
@@ -103,8 +107,8 @@ export function PicksIndex({
                         Picked for the <em className="not-italic text-[#c9713a]">shape of your dog</em>,<br />not just the shelf it sat on.
                     </h1>
                     <p className="mx-auto mt-3.5 max-w-[640px] text-[17px] leading-7 text-[#4b5563]">
-                        Products we looked at for dogs with a particular body shape — what we like, what to know first, and the price we
-                        checked, all on the card. No fake ratings, no “best ever” claims.
+                        Products we looked at for dogs with a particular body shape — what we like and what to know first, all on the
+                        card. No fake ratings, no “best ever” claims.
                     </p>
 
                     {stats.count > 0 && (
@@ -181,7 +185,7 @@ export function PicksIndex({
                             </b>{' '}
                             picks
                         </p>
-                        <PicksSort breed={breed} solution={solution} q={q} sort={sort} />
+                        <PicksSort breed={breed} solution={solution} q={q} sort={activeSort} sorts={sorts} />
                     </div>
                     </>
                 )}

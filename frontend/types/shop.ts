@@ -70,8 +70,10 @@ export interface ProductVariant {
 
 /**
  * Details of a "PetPosture Pick": an affiliate product page that sends readers to a retailer.
- * `goUrl` counts the click, then redirects; the retailer URL itself is never returned.
- * The reference price is the retailer's price and only comes with its checked date (YYYY-MM-DD).
+ * `url` is the retailer's own link (with the Associate tag on an amazon.com link): the button is a plain link, and
+ * the click is reported to the API by the page. The reference price is the retailer's price and only comes with its
+ * checked date (YYYY-MM-DD). The API sends neither for any retailer today (its AffiliatePriceVisibility decides), so
+ * a price is null until a price source is in place.
  */
 /** One choice on a Pick page that has several variants (for example Colour: Camo). Absent or empty with one variant. */
 export interface PickVariant {
@@ -79,20 +81,21 @@ export interface PickVariant {
     /** "Camo" or "Camo, Medium": the option values of the variant. */
     label: string;
     options: { name: string | null; value: string }[];
-    /** The variant's own retailer price, or the product's when it has none; null without a checked date. */
+    /** The variant's own retailer price, or the product's when it has none; null without a checked date, and while the API sends none. */
     referencePrice: number | null;
-    goUrl: string;
+    /** The retailer's link for this variant (the product's when the variant has none). */
+    url: string | null;
 }
 
-/** A store after the first one that a Pick can be bought from. Its link never reaches the browser: the button goes through `goUrl`. */
+/** A store after the first one that a Pick can be bought from. Its button links straight to `url`. */
 export interface PickMerchant {
     id: number;
     retailer: string | null;
     retailerName: string | null;
     /** The logo chosen for this store in the admin, or null (the page then uses its own artwork or the store's name). */
     retailerLogo?: string | null;
-    goUrl: string;
-    /** This store's own price and the date it was checked; only both together, and null until the admin entered them. */
+    url: string | null;
+    /** This store's own price and the date it was checked; only both together, and null while the API sends none. */
     price?: number | null;
     priceCheckedDate?: string | null;
 }
@@ -101,7 +104,8 @@ export interface ProductPick {
     variants?: PickVariant[];
     retailer: string | null;
     retailerName: string | null;
-    goUrl: string;
+    /** The first store's link (see the note above). */
+    url: string | null;
     /** The logo chosen for the first store in the admin, or null. */
     retailerLogo?: string | null;
     /** The other stores, in the order the admin put them; empty when there are none. */
@@ -132,6 +136,7 @@ export interface Product {
     categorySlug: string;
     breedTags?: string[];
     solutionTags?: string[];
+    /** The API sends null for a Pick's price (its price is typed in by hand and never shown): check before formatting. */
     price: number;
     oldPrice?: number | null;
     comparePrice?: number | null;

@@ -24,6 +24,8 @@ interface ShopSettings {
     description: string | null;
     social: ShopSocialLinks;
     contact: ShopContact;
+    /** True while the site has an Amazon Associate tag: the footer then carries the Associates disclosure. */
+    amazonAssociate: boolean;
 }
 
 const defaults: ShopSettings = {
@@ -45,6 +47,7 @@ const defaults: ShopSettings = {
         // No address until the LLC has a real one: it is entered in the admin (SEO & Social > Business address).
         address: null,
     },
+    amazonAssociate: false,
 };
 
 const SettingsContext = createContext<ShopSettings>(defaults);
@@ -74,6 +77,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
                         phone: d.contact?.phone || defaults.contact.phone,
                         address: d.contact?.address || defaults.contact.address,
                     },
+                    amazonAssociate: d.affiliate?.amazon_associate_tag_set === true,
                 });
             })
             .catch(() => {

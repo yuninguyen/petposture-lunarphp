@@ -9,8 +9,16 @@ import { SocialProofStrip } from './HomePage';
 vi.mock('@/context/CartContext', () => ({ useCart: () => ({ items: [], setCartOpen: vi.fn() }) }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null, logout: vi.fn() }) }));
 vi.mock('@/context/WishlistContext', () => ({ useWishlist: () => ({ items: [] }) }));
+const settingsState = vi.hoisted(() => ({ amazonAssociate: false }));
 vi.mock('@/context/SettingsContext', () => ({
-    useSettings: () => ({ shop_name: 'PetPosture', shop_logo: null, description: '', contact: { phone: '' }, social: {} }),
+    useSettings: () => ({
+        shop_name: 'PetPosture',
+        shop_logo: null,
+        description: '',
+        contact: { phone: '' },
+        social: {},
+        amazonAssociate: settingsState.amazonAssociate,
+    }),
 }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn() }) }));
 
@@ -100,5 +108,25 @@ describe('site footer', () => {
         expect(html).toContain('href="/faqs"');
         expect(html).toContain('href="/privacy-policy"');
         expect(html).toContain('href="/affiliate-disclosure"');
+    });
+});
+
+describe('site footer Amazon Associates line', () => {
+    it('says exactly "As an Amazon Associate I earn from qualifying purchases." while the site has a tag', () => {
+        settingsState.amazonAssociate = true;
+        try {
+            const html = renderToStaticMarkup(<Footer />);
+
+            expect(html).toContain('As an Amazon Associate I earn from qualifying purchases.');
+            expect(html.match(/As an Amazon Associate/g)?.length).toBe(1);
+        } finally {
+            settingsState.amazonAssociate = false;
+        }
+    });
+
+    it('is not shown while the site has no tag', () => {
+        settingsState.amazonAssociate = false;
+
+        expect(renderToStaticMarkup(<Footer />)).not.toContain('Amazon Associate');
     });
 });

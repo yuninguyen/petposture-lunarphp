@@ -51,6 +51,7 @@ const general: GeneralSettingsState = {
   shop_description: 'Stored description',
   shop_logo: { id: null, url: 'https://cdn.example/legacy-logo.png' },
   shop_favicon: { id: '22', url: 'https://cdn.example/favicon.png' },
+  amazon_associate_tag: null,
 };
 const branding: BrandingSettingsState = {
   admin_logo: { id: null, url: 'https://cdn.example/legacy-admin.png' },
@@ -299,6 +300,48 @@ describe('non-secret settings forms', () => {
     });
 
     expect(rendered.host.querySelector('[data-testid="media-picker"]')).toHaveAttribute('data-id', '123');
+    cleanup(rendered);
+  });
+});
+
+describe('General settings Amazon Associate tag', () => {
+  it('sends the tag trimmed when it is entered, and explicit null when it is cleared', async () => {
+    mocks.updateGeneralSettings.mockResolvedValueOnce({ data: { ...general, amazon_associate_tag: 'petposture-20' } });
+    mocks.updateGeneralSettings.mockResolvedValueOnce({ data: { ...general, amazon_associate_tag: null } });
+    const rendered = await renderForm(<GeneralSettingsForm />);
+    const input = rendered.host.querySelector<HTMLInputElement>('#amazon_associate_tag')!;
+
+    expect(input).toHaveValue('');
+    setValue(input, '  petposture-20  ');
+    await click(button(rendered.host));
+    expect(mocks.updateGeneralSettings).toHaveBeenLastCalledWith({ amazon_associate_tag: 'petposture-20' });
+
+    setValue(input, '');
+    await click(button(rendered.host));
+    expect(mocks.updateGeneralSettings).toHaveBeenLastCalledWith({ amazon_associate_tag: null });
+    cleanup(rendered);
+  });
+
+  it('refuses a tag that is not letters, digits, hyphens and two digits, without saving', async () => {
+    const rendered = await renderForm(<GeneralSettingsForm />);
+    const input = rendered.host.querySelector<HTMLInputElement>('#amazon_associate_tag')!;
+
+    for (const invalid of ['petposture', 'petposture-2', 'pet_posture-20', 'petposture-202']) {
+      setValue(input, invalid);
+      await click(button(rendered.host));
+
+      expect(rendered.host.querySelector('#amazon-associate-tag-error')).toHaveTextContent('Use letters, digits and hyphens');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    }
+    expect(mocks.updateGeneralSettings).not.toHaveBeenCalled();
+    cleanup(rendered);
+  });
+
+  it('shows the stored tag', async () => {
+    mocks.fetchGeneralSettings.mockResolvedValueOnce({ data: { ...general, amazon_associate_tag: 'petposture-20' } });
+    const rendered = await renderForm(<GeneralSettingsForm />);
+
+    expect(rendered.host.querySelector<HTMLInputElement>('#amazon_associate_tag')).toHaveValue('petposture-20');
     cleanup(rendered);
   });
 });

@@ -161,6 +161,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(20)->by($request->ip());
         });
 
+        // A public buy button reports one click; a visitor who clicks a lot in a minute is limited, not failed.
+        RateLimiter::for('affiliate-click', function (Request $request) {
+            return Limit::perMinute(60)->by('affiliate-click:'.$request->ip());
+        });
+
         RateLimiter::for('auth', function (Request $request) {
             return Limit::perMinute(5)->by($request->ip());
         });

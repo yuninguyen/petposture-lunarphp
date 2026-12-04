@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Lunar\FieldTypes\Text;
+use Lunar\Models\Channel;
 use Lunar\Models\Currency;
 use Lunar\Models\Language;
 use Lunar\Models\Product;
@@ -15,6 +16,7 @@ use Lunar\Models\ProductOption;
 use Lunar\Models\ProductOptionValue;
 use Lunar\Models\ProductType;
 use Lunar\Models\TaxClass;
+use Lunar\Models\TaxZone;
 use Tests\TestCase;
 
 class ProductPickApiTest extends TestCase
@@ -82,25 +84,28 @@ class ProductPickApiTest extends TestCase
 
         $this->assertSame('chewy', $pick['retailer']);
         $this->assertSame('Chewy', $pick['retailerName']);
-        $this->assertSame(rtrim((string) config('app.frontend_url'), '/').'/go/pick/necoichi-bowl', $pick['goUrl']);
-        $this->assertSame(49.96, $pick['referencePrice']);
-        $this->assertSame('2026-11-14', $pick['priceCheckedDate']);
+        $this->assertSame(self::CHEWY_URL, $pick['url']);
+        // The reference price was typed in by hand: it is never sent, with or without its checked date.
+        $this->assertNull($pick['referencePrice']);
+        $this->assertNull($pick['priceCheckedDate']);
         $this->assertSame(['french-bulldog', 'pug'], $pick['bestForBreeds']);
         $this->assertSame(['Raised design', 'Easy to clean'], $pick['pros']);
         $this->assertSame(['Holds about one cup'], $pick['cons']);
     }
 
-    public function test_the_go_url_uses_the_storefront_host_even_when_the_storefront_calls_an_internal_host(): void
+    public function test_the_buy_link_is_the_retailer_url_whatever_host_the_storefront_calls_the_api_on(): void
     {
-        // The storefront renders on the server and calls the API at http://127.0.0.1:8001, but a
-        // visitor's browser has to be able to open the link, so it must not carry that host, nor the API host.
+        // The storefront renders on the server and calls the API at http://127.0.0.1:8001. The button links straight
+        // to the retailer, so the link never depends on the host the request came in on.
         config(['app.url' => 'https://api.petposture.com', 'app.frontend_url' => 'https://petposture.com']);
         $this->pick();
 
         $item = collect($this->withServerVariables(['HTTP_HOST' => '127.0.0.1:8001'])
             ->getJson('/api/products?per_page=100')->assertOk()->json('data'))->firstWhere('slug', 'necoichi-bowl');
 
-        $this->assertSame('https://petposture.com/go/pick/necoichi-bowl', $item['pick']['goUrl']);
+        $this->assertSame(self::CHEWY_URL, $item['pick']['url']);
+        $this->assertStringNotContainsString('/go/', json_encode($item['pick']));
+        $this->assertStringNotContainsString('127.0.0.1', json_encode($item['pick']));
     }
 
     public function test_a_photo_alt_is_the_admin_alt_text_and_never_the_file_name(): void
@@ -141,7 +146,7 @@ class ProductPickApiTest extends TestCase
         return [$camo->fresh(), $black->fresh()];
     }
 
-    public function test_a_pick_with_two_variants_lists_them_with_their_own_price_and_go_link(): void
+    public function test_a_pick_with_two_variants_lists_them_with_their_own_link_and_no_price(): void
     {
         config(['app.frontend_url' => 'https://petposture.com']);
         $product = $this->pick();
@@ -150,10 +155,10 @@ class ProductPickApiTest extends TestCase
         $pick = $this->listed()['pick'];
 
         $this->assertSame([
-            ['id' => $camo->id, 'label' => 'Camo', 'options' => [['name' => 'Colour', 'value' => 'Camo']], 'referencePrice' => 49.96, 'goUrl' => "https://petposture.com/go/pick/necoichi-bowl?variant={$camo->id}"],
-            ['id' => $black->id, 'label' => 'Black', 'options' => [['name' => 'Colour', 'value' => 'Black']], 'referencePrice' => 49.95, 'goUrl' => "https://petposture.com/go/pick/necoichi-bowl?variant={$black->id}"],
+            ['id' => $camo->id, 'label' => 'Camo', 'options' => [['name' => 'Colour', 'value' => 'Camo']], 'referencePrice' => null, 'url' => self::CHEWY_URL],
+            ['id' => $black->id, 'label' => 'Black', 'options' => [['name' => 'Colour', 'value' => 'Black']], 'referencePrice' => null, 'url' => 'https://www.chewy.com/black/dp/2'],
         ], $pick['variants']);
-        $this->assertStringNotContainsString('chewy.com/black', json_encode($pick), 'a variant retailer URL must not be exposed');
+        $this->assertStringNotContainsString('/go/', json_encode($pick));
     }
 
     public function test_a_pick_with_one_variant_has_no_variant_list(): void
@@ -207,11 +212,12 @@ class ProductPickApiTest extends TestCase
         $this->assertSame([], $pick['quickSpecs']);
     }
 
-    public function test_the_retailer_url_itself_is_never_exposed_so_clicks_cannot_skip_tracking(): void
+    public function test_the_retailer_url_is_the_button_link_and_no_redirect_link_is_emitted(): void
     {
         $this->pick();
 
-        $this->assertStringNotContainsString('chewy.com', json_encode($this->listed()));
+        $this->assertStringContainsString(self::CHEWY_URL, json_encode($this->listed(), JSON_UNESCAPED_SLASHES));
+        $this->assertStringNotContainsString('/go/', json_encode($this->listed(), JSON_UNESCAPED_SLASHES));
     }
 
     public function test_a_product_without_a_retailer_url_has_no_pick_block(): void
@@ -247,6 +253,38 @@ class ProductPickApiTest extends TestCase
         $this->assertNull($this->listed()['pick']['referencePrice']);
     }
 
+    public function test_a_pick_is_left_out_of_the_price_sort_the_price_filters_and_the_price_range(): void
+    {
+        // A Pick's price (22.71) was typed in by hand and is never shown, so it must not order, filter or bound the list.
+        $this->pick();
+        $shop = $this->pick(['external_url' => '', 'affiliate_network_slug' => ''], 'shop-bowl');
+        $shop->variants()->first()->prices()->update(['price' => 1000]);
+
+        $this->assertSame(['shop-bowl'], array_column($this->getJson('/api/products?sort=price_asc&per_page=100')->assertOk()->json('data'), 'slug'));
+        $this->assertSame(['shop-bowl'], array_column($this->getJson('/api/products?min_price=5&per_page=100')->assertOk()->json('data'), 'slug'));
+        $this->getJson('/api/products/facets')->assertOk()
+            ->assertJsonPath('price_range.min', 10)
+            ->assertJsonPath('price_range.max', 10);
+    }
+
+    public function test_a_pick_cannot_be_added_to_the_cart_even_with_stock_but_a_shop_product_can(): void
+    {
+        Channel::factory()->create(['default' => true]);
+        TaxZone::factory()->create(['default' => true]);
+        $pick = $this->pick()->variants()->first();
+        $shop = $this->pick(['external_url' => '', 'affiliate_network_slug' => ''], 'shop-bowl')->variants()->first();
+
+        $response = $this->postJson('/api/cart/lines', ['variantId' => $pick->id, 'quantity' => 1], ['X-Cart-Token' => 'pick-cart'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['variantId']);
+        $this->assertStringNotContainsString('22.71', $response->getContent());
+        $this->assertDatabaseCount('lunar_cart_lines', 0);
+
+        $this->postJson('/api/cart/lines', ['variantId' => $shop->id, 'quantity' => 1], ['X-Cart-Token' => 'shop-cart'])
+            ->assertCreated()
+            ->assertJsonPath('lines.0.price', 22.71);
+    }
+
     public function test_a_pick_json_ld_has_no_offers_or_aggregate_rating(): void
     {
         $this->pick();
@@ -279,7 +317,7 @@ class ProductPickApiTest extends TestCase
         return AffiliateNetwork::query()->firstOrCreate(['slug' => 'chewy'], ['name' => 'Chewy', 'active' => true]);
     }
 
-    public function test_the_other_stores_are_listed_in_order_each_with_its_own_go_link_and_never_the_link(): void
+    public function test_the_other_stores_are_listed_in_order_each_with_its_own_link(): void
     {
         $this->chewy();
         $product = $this->pick();
@@ -287,20 +325,18 @@ class ProductPickApiTest extends TestCase
         $amazon = $this->store($product, 'amazon', 'Amazon', self::AMAZON_URL);
 
         $pick = $this->listed()['pick'];
-        $go = rtrim((string) config('app.frontend_url'), '/').'/go/pick/necoichi-bowl';
 
         $this->assertSame(
             [
-                ['id' => $petsmart->id, 'retailer' => 'petsmart', 'retailerName' => 'PetSmart', 'retailerLogo' => null, 'goUrl' => "{$go}?merchant={$petsmart->id}", 'price' => null, 'priceCheckedDate' => null],
-                ['id' => $amazon->id, 'retailer' => 'amazon', 'retailerName' => 'Amazon', 'retailerLogo' => null, 'goUrl' => "{$go}?merchant={$amazon->id}", 'price' => null, 'priceCheckedDate' => null],
+                ['id' => $petsmart->id, 'retailer' => 'petsmart', 'retailerName' => 'PetSmart', 'retailerLogo' => null, 'url' => self::PETSMART_URL, 'price' => null, 'priceCheckedDate' => null],
+                ['id' => $amazon->id, 'retailer' => 'amazon', 'retailerName' => 'Amazon', 'retailerLogo' => null, 'url' => self::AMAZON_URL, 'price' => null, 'priceCheckedDate' => null],
             ],
             $pick['merchants'],
         );
-        // the first retailer's button is untouched, and no store's link itself is ever sent to the browser
+        // the first retailer's button is untouched
         $this->assertSame('chewy', $pick['retailer']);
-        $this->assertSame($go, $pick['goUrl']);
-        $this->assertStringNotContainsString('petsmart.com', json_encode($pick));
-        $this->assertStringNotContainsString('amazon.com', json_encode($pick));
+        $this->assertSame(self::CHEWY_URL, $pick['url']);
+        $this->assertStringNotContainsString('/go/', json_encode($pick));
         $this->assertArrayNotHasKey('secondRetailer', $pick);
     }
 
@@ -314,7 +350,7 @@ class ProductPickApiTest extends TestCase
         $this->assertSame(['petsmart', 'amazon'], array_column($this->listed()['pick']['merchants'], 'retailer'));
     }
 
-    public function test_a_pick_sold_only_on_amazon_exposes_amazon_as_its_retailer_with_the_plain_go_link_and_no_other_stores(): void
+    public function test_a_pick_sold_only_on_amazon_exposes_amazon_as_its_retailer_with_its_link_and_no_price_and_no_other_stores(): void
     {
         AffiliateNetwork::query()->firstOrCreate(['slug' => 'amazon'], ['name' => 'Amazon', 'active' => true]);
         $this->pick([
@@ -326,29 +362,30 @@ class ProductPickApiTest extends TestCase
 
         $this->assertSame('amazon', $pick['retailer']);
         $this->assertSame('Amazon', $pick['retailerName']);
-        $this->assertSame(rtrim((string) config('app.frontend_url'), '/').'/go/pick/rabbitgoo-harness', $pick['goUrl']);
-        $this->assertSame(39.99, $pick['referencePrice']);
-        $this->assertSame('2026-11-21', $pick['priceCheckedDate']);
+        $this->assertSame(self::AMAZON_URL, $pick['url']);
+        // A Pick's reference price and its date are never sent, whatever the store
+        $this->assertNull($pick['referencePrice']);
+        $this->assertNull($pick['priceCheckedDate']);
         $this->assertSame([], $pick['merchants']);
-        // the Amazon link itself is never sent to the browser, so every click goes through /go and is counted
-        $this->assertStringNotContainsString('amazon.com', json_encode($pick));
     }
 
-    public function test_a_store_price_comes_with_its_own_checked_date_and_leaves_the_first_price_alone(): void
+    public function test_a_store_price_and_the_first_price_are_never_sent_even_with_a_checked_date(): void
     {
         $this->chewy();
         $product = $this->pick();
-        $this->store($product, 'amazon', 'Amazon', self::AMAZON_URL, ['price' => 40.99, 'price_checked_date' => '2026-11-21']);
+        $this->store($product, 'petsmart', 'PetSmart', self::PETSMART_URL, ['price' => 40.99, 'price_checked_date' => '2026-11-21']);
 
         $pick = $this->listed()['pick'];
 
-        $this->assertSame(40.99, $pick['merchants'][0]['price']);
-        $this->assertSame('2026-11-21', $pick['merchants'][0]['priceCheckedDate']);
-        $this->assertSame(49.96, $pick['referencePrice']);
-        $this->assertSame('2026-11-14', $pick['priceCheckedDate']);
+        $this->assertNull($pick['merchants'][0]['price']);
+        $this->assertNull($pick['merchants'][0]['priceCheckedDate']);
+        $this->assertNull($pick['referencePrice']);
+        $this->assertNull($pick['priceCheckedDate']);
+        // The store's button stays
+        $this->assertSame(self::PETSMART_URL, $pick['merchants'][0]['url']);
     }
 
-    public function test_a_store_price_is_withheld_without_a_date_and_a_date_without_a_price_shows_nothing(): void
+    public function test_a_store_price_is_never_sent_and_its_button_stays_whatever_the_price_and_date(): void
     {
         $this->chewy();
 
@@ -356,6 +393,7 @@ class ProductPickApiTest extends TestCase
             ['price' => 40.99],
             ['price' => 40.99, 'price_checked_date' => null],
             ['price_checked_date' => '2026-11-21'],
+            ['price' => 40.99, 'price_checked_date' => '2026-11-21'],
             [],
         ] as $index => $extra) {
             $product = $this->pick(slug: "priced-{$index}");

@@ -53,15 +53,18 @@ afterEach(() => {
 });
 
 describe('PickMerchantsEditor', () => {
-  it('shows the main store with its merchant chosen from the list, its link, price and checked date', () => {
+  it('shows the main store with its merchant chosen from the list and its link, and keeps its stored price and date unshown', () => {
     mount();
 
     const select = main().querySelector('select')!;
     expect(select.value).toBe('chewy');
     expect(optionLabels(select)).toEqual(['products.merchants.choose', 'Chewy', 'PetSmart', 'Amazon']);
     expect((main().querySelector('input[type="url"]') as HTMLInputElement).value).toBe('https://www.chewy.com/x');
-    expect((main().querySelector('input[type="date"]') as HTMLInputElement).value).toBe('2026-11-14');
-    expect((main().querySelector('input[inputmode="decimal"]') as HTMLInputElement).value).toBe('49.96');
+    // No price or date is typed in here any more...
+    expect(main().querySelector('input[type="date"]')).toBeNull();
+    expect(main().querySelector('input[inputmode="decimal"]')).toBeNull();
+    // ...but the stored ones stay in the form, so a save sends them back unchanged.
+    expect(values().attributes).toMatchObject({ reference_price: '49.96', price_checked_date: '2026-11-14' });
   });
 
   it('shows the logo chosen for a merchant, and a dash when it has none', () => {
@@ -89,7 +92,7 @@ describe('PickMerchantsEditor', () => {
     expect(optionLabels(select)).toContain('products.merchants.unknown {"slug":"not-a-network"}');
   });
 
-  it('adds a store to the list, and the merchant, link, price and date are saved as typed', () => {
+  it('adds a store to the list, and its merchant and link are saved as typed, with no price or date', () => {
     mount();
     expect(extras()).toHaveLength(0);
 
@@ -99,10 +102,10 @@ describe('PickMerchantsEditor', () => {
     const [store] = extras();
     choose(store.querySelector('select')!, '4');
     type(store.querySelector('input[type="url"]')!, 'https://www.petsmart.com/dog/x.html');
-    type(store.querySelector('input[inputmode="decimal"]')!, '40.99');
-    type(store.querySelector('input[type="date"]')!, '2026-11-21');
+    expect(store.querySelector('input[type="date"]')).toBeNull();
+    expect(store.querySelector('input[inputmode="decimal"]')).toBeNull();
 
-    expect(values().merchants).toEqual([{ id: null, affiliate_network_id: 4, url: 'https://www.petsmart.com/dog/x.html', price: '40.99', price_checked_date: '2026-11-21' }]);
+    expect(values().merchants).toEqual([{ id: null, affiliate_network_id: 4, url: 'https://www.petsmart.com/dog/x.html', price: '', price_checked_date: '' }]);
   });
 
   it('does not offer a merchant that is already on the list, in the main store or in another row', () => {
@@ -148,12 +151,11 @@ describe('PickMerchantsEditor', () => {
   it('shows what the server or the form says is wrong, next to the field', () => {
     mount({
       merchants: [row({ affiliate_network_id: 4, url: 'javascript:alert(1)' })],
-      errors: { attributes: { external_url: { message: 'A Pick needs its retailer link' } }, merchants: [{ url: { message: 'The store link must start with http://' }, price: { message: 'The price must be a number' } }] },
+      errors: { attributes: { external_url: { message: 'A Pick needs its retailer link' } }, merchants: [{ url: { message: 'The store link must start with http://' } }] },
     });
 
     expect(main().textContent).toContain('A Pick needs its retailer link');
     expect(extras()[0].textContent).toContain('The store link must start with http://');
-    expect(extras()[0].textContent).toContain('The price must be a number');
   });
 
   it('says so when the list of merchants could not be loaded', () => {

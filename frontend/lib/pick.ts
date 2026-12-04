@@ -1,4 +1,5 @@
 import type { PickMerchant, PickVariant, Product, ProductPick } from '@/types/shop';
+import { isPublicRetailerLink } from '@/lib/affiliate-click';
 
 export type PickProduct = Product & { pick: ProductPick };
 
@@ -46,6 +47,16 @@ export const PICK_SORTS = [
 ] as const;
 
 export type PickSort = (typeof PICK_SORTS)[number]['value'];
+
+/**
+ * The sorts the list offers for these Picks. The two price sorts only once some Pick shows a reference price: until a
+ * price source is in place none does, and offering them would sort by name under a price label.
+ */
+export function offeredPickSorts(picks: PickProduct[]): (typeof PICK_SORTS)[number][] {
+    const priced = picks.some((product) => product.pick.referencePrice !== null);
+
+    return PICK_SORTS.filter((option) => priced || !option.value.startsWith('price-'));
+}
 
 /** The sort named in the address; anything unknown is the default. */
 export function parsePickSort(raw: string | null | undefined): PickSort {
@@ -345,14 +356,17 @@ export interface PickPriceRow {
     checkedDate: string | null;
     /** "17 Nov 2026" */
     checked: string | null;
-    goUrl: string;
+    /** The retailer's link for the button; null when it is missing or not a public web address (no button then). */
+    url: string | null;
+    /** What the click report sends: { kind: 'pick', slug, merchant | variant }. */
+    track: Record<string, string>;
     /** The visible button text. */
     buttonLabel: string;
     /** What the button does, for a screen reader: "Buy on Chewy". */
     ariaLabel: string;
 }
 
-function priceRow(key: string, name: string, slug: string | null, logoUrl: string | null, price: number | null, checkedDate: string | null, goUrl: string, ariaLabel: string): PickPriceRow {
+function priceRow(key: string, name: string, slug: string | null, logoUrl: string | null, price: number | null, checkedDate: string | null, url: string | null, track: Record<string, string>, ariaLabel: string): PickPriceRow {
     const shown = price !== null && checkedDate !== null;
     const own = RETAILER_LOGOS[(slug ?? name).toLowerCase()];
 
@@ -365,7 +379,8 @@ function priceRow(key: string, name: string, slug: string | null, logoUrl: strin
         cents: shown ? Math.round(price * 100) : null,
         checkedDate: shown ? checkedDate : null,
         checked: shown ? formatPickDate(checkedDate) : null,
-        goUrl,
+        url: isPublicRetailerLink(url) ? url : null,
+        track,
         // The button names no store (the logo beside it does), and is short because its column is a fixed 104px.
         buttonLabel: 'Buy',
         ariaLabel,
@@ -373,24 +388,23 @@ function priceRow(key: string, name: string, slug: string | null, logoUrl: strin
 }
 
 /**
- * The rows of the price table: the first store, then each of the other stores in the order the admin put them, once
- * the admin entered its price AND the date it was checked (without both there is no row at all, button included). A
- * price is only shown with the date it was checked. The first store's price follows the chosen variant; another
- * store's link is for the one product that was checked, so when the reader can choose between variants its row keeps
- * only the button (and nothing is compared).
+ * The rows of the price table: the first store, then each of the other stores in the order the admin put them. Every
+ * store has its row and its button whatever its price: a price cell is only drawn when the API sent a price with the
+ * date it was checked. The first store's price follows the chosen variant; another store's link is for the one product
+ * that was checked, so when the reader can choose between variants its row keeps only the button (and nothing is
+ * compared). `slug` is the Pick's own address, which the click report needs.
  */
-export function pickPriceRows(pick: ProductPick, selected: PickVariant | null, hasVariantChoice: boolean): PickPriceRow[] {
+export function pickPriceRows(pick: ProductPick, selected: PickVariant | null, hasVariantChoice: boolean, slug: string): PickPriceRow[] {
+    const variantChoice: Record<string, string> = hasVariantChoice && selected ? { variant: String(selected.id) } : {};
     const rows = [
-        priceRow('first', retailerName(pick) ?? 'Retailer', pick.retailer, pick.retailerLogo ?? null, selected ? selected.referencePrice : pick.referencePrice, pick.priceCheckedDate, selected?.goUrl ?? pick.goUrl, pickCtaLabel(pick)),
+        priceRow('first', retailerName(pick) ?? 'Retailer', pick.retailer, pick.retailerLogo ?? null, selected ? selected.referencePrice : pick.referencePrice, pick.priceCheckedDate, selected?.url ?? pick.url, { kind: 'pick', slug, ...variantChoice }, pickCtaLabel(pick)),
     ];
 
     for (const merchant of pick.merchants ?? []) {
-        if (merchant.price == null || merchant.priceCheckedDate == null) continue;
-
         const name = merchant.retailerName ?? (merchant.retailer ? humanizeSlug(merchant.retailer) : 'Retailer');
         const comparable = !hasVariantChoice;
 
-        rows.push(priceRow(`merchant-${merchant.id}`, name, merchant.retailer, merchant.retailerLogo ?? null, comparable ? merchant.price : null, comparable ? merchant.priceCheckedDate : null, merchant.goUrl, pickMerchantCtaLabel(merchant)));
+        rows.push(priceRow(`merchant-${merchant.id}`, name, merchant.retailer, merchant.retailerLogo ?? null, comparable ? merchant.price ?? null : null, comparable ? merchant.priceCheckedDate ?? null : null, merchant.url, { kind: 'pick', slug, merchant: String(merchant.id) }, pickMerchantCtaLabel(merchant)));
     }
 
     return rows;

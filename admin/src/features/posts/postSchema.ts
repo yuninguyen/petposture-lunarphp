@@ -32,35 +32,17 @@ const comparisonItemSchema = (t: TranslationFunction) =>
     ),
     metadata: z
       .object({
+        // Not edited in the form, only sent back as stored, so no format is checked (an error here could not be fixed).
         source_url: z.preprocess(
-          (val) => (val === '' ? undefined : val),
-          z.string().url(t('posts.comparison.errors.source_url_invalid')).optional()
+          (val) => (val === '' || val === null ? undefined : val),
+          z.string().optional()
         ),
         checked_at: z.preprocess(
-          (val) => (val === '' ? undefined : val),
+          (val) => (val === '' || val === null ? undefined : val),
           z.string().optional()
         ),
       })
       .optional(),
-  })
-  .superRefine((data, ctx) => {
-    const hasPriceOrRating = Boolean(data.price_display) || data.price_cents !== undefined || data.rating !== undefined;
-    if (!hasPriceOrRating) return;
-
-    if (!data.metadata?.source_url) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['metadata', 'source_url'],
-        message: t('posts.comparison.errors.source_url_required'),
-      });
-    }
-    if (!data.metadata?.checked_at) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['metadata', 'checked_at'],
-        message: t('posts.comparison.errors.checked_at_required'),
-      });
-    }
   });
 
 export type ComparisonItemValues = z.infer<ReturnType<typeof comparisonItemSchema>>;

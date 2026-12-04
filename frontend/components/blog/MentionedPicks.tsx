@@ -19,7 +19,7 @@ export function MentionedPicks({ picks, postTitle, now }: { picks: Product[]; po
                 Products mentioned in this guide
             </h2>
             <p className="mt-1 text-[14px] leading-6 text-[#4b5563]">
-                Prices are the retailer prices we checked, with the date next to them.
+                Prices change often, so we don’t list them. See the retailer for the current price.
             </p>
 
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">

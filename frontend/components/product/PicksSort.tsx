@@ -10,10 +10,10 @@ import { PICK_SORTS, picksHref, type PickSort } from '@/lib/pick';
  * address of its own (breed, solution and search words kept, no page, so it starts again from page 1). The chosen
  * one has a peach background and a check mark. The "Sort by:" word is hidden on a phone; only the menu shows.
  */
-export function PicksSort({ breed, solution, q, sort }: { breed: string | null; solution: string | null; q: string | null; sort: PickSort }) {
+export function PicksSort({ breed, solution, q, sort, sorts = PICK_SORTS }: { breed: string | null; solution: string | null; q: string | null; sort: PickSort; sorts?: readonly (typeof PICK_SORTS)[number][] }) {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
-    const current = PICK_SORTS.find((option) => option.value === sort) ?? PICK_SORTS[0];
+    const current = sorts.find((option) => option.value === sort) ?? sorts[0];
 
     useEffect(() => {
         if (!open) return;
@@ -45,7 +45,7 @@ export function PicksSort({ breed, solution, q, sort }: { breed: string | null; 
             </button>
             {open && (
                 <ul role="listbox" aria-label="Sort picks" className="absolute right-0 top-full z-20 mt-1.5 min-w-[200px] overflow-hidden rounded-xl border border-[#e4e4e7] bg-white py-1 shadow-[0_8px_24px_rgba(44,56,64,0.12)]">
-                    {PICK_SORTS.map((option) => {
+                    {sorts.map((option) => {
                         const chosen = option.value === sort;
 
                         return (

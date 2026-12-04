@@ -7,7 +7,11 @@ use App\Models\PickMerchant;
 use App\Services\InventoryService;
 use App\Services\ProductRouteService;
 use App\Services\ProductSyncService;
+use App\Support\AffiliatePriceVisibility;
+use App\Support\AmazonAssociates;
+use App\Support\PickKind;
 use App\Support\PickMerchants;
+use App\Support\PublicHtmlLinks;
 use App\Support\RetailerUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -45,16 +49,16 @@ class ProductResource extends JsonResource
             'variantId' => (int) ($defaultVariant?->id ?? $productId),
             'slug' => $productSlug,
             'name' => $this->translateAttribute('name'),
-            'description' => $this->translateAttribute('description'),
+            'description' => PublicHtmlLinks::rewrite($this->translateAttribute('description')),
             'badge' => $this->translateAttribute('badge'),
             'isNew' => $this->translateAttribute('is_new') === '1',
 
             // Brand
             'brand' => $this->brand?->name,
 
-            // Pricing
-            'price' => $this->minorToDecimal($price?->getRawOriginal('price')),
-            'comparePrice' => $this->minorToDecimal($price?->getRawOriginal('compare_price')),
+            // Pricing. A Pick's price was typed in by hand, so it is only sent where AffiliatePriceVisibility allows it.
+            'price' => $this->visitorAmount($this->minorToDecimal($price?->getRawOriginal('price')), $this->firstRetailerSlug(), $this->pickUrl()),
+            'comparePrice' => $this->visitorAmount($this->minorToDecimal($price?->getRawOriginal('compare_price')), $this->firstRetailerSlug(), $this->pickUrl()),
 
             // Category
             'category' => $firstCollection?->translateAttribute('name') ?? 'Shop',
@@ -87,7 +91,7 @@ class ProductResource extends JsonResource
             'specs' => $this->resolveSpecs(),
 
             // Affiliate "Pick" details; null for an ordinary product
-            'pick' => $this->resolvePick($productSlug, $variants),
+            'pick' => $this->resolvePick($variants),
 
             // Options — e.g. [{"name":"Size","values":["S","M","L"]}]
             'options' => $this->resolveOptions(),
@@ -204,24 +208,51 @@ class ProductResource extends JsonResource
             ->all();
     }
 
-    /** The retailer link typed in the admin, or null when it is missing or not a plain web link. */
+    /** The retailer link typed in the admin, or null when it is missing or not a public web link. */
     private function pickUrl(): ?string
     {
         return RetailerUrl::web($this->translateAttribute('external_url'));
     }
 
-    /**
-     * A Pick sends readers to a retailer instead of selling. The retailer URL is not returned:
-     * the button goes through `goUrl` so every click is counted. The reference price is the
-     * retailer's, so it is only returned together with a valid checked date.
-     */
-    private function resolvePick(string $slug, Collection $variants): ?array
+    /** The link a visitor gets: the retailer's own, with the Associate tag on an amazon.com link. */
+    private function visitorUrl(?string $url): ?string
     {
-        if ($this->pickUrl() === null) {
+        return $url === null ? null : AmazonAssociates::tagged($url, AmazonAssociates::configuredTag());
+    }
+
+    private function firstRetailerSlug(): string
+    {
+        return trim((string) $this->translateAttribute('affiliate_network_slug'));
+    }
+
+    /**
+     * A figure typed in by hand for this product (a price, a compare price or a Pick's reference price), as a visitor
+     * may see it. A shop product's figure is always sent. A Pick's is sent only where AffiliatePriceVisibility allows it
+     * for the store it belongs to.
+     */
+    private function visitorAmount(?float $amount, string $retailerSlug, ?string $url): ?float
+    {
+        if (PickKind::of($this->resource) !== PickKind::PICK) {
+            return $amount;
+        }
+
+        return AffiliatePriceVisibility::shownToVisitors($retailerSlug, $url) ? $amount : null;
+    }
+
+    /**
+     * A Pick sends readers straight to a retailer. The link is returned as `url` (with the Associate tag where it applies),
+     * so the button is a plain link. The reference price is the retailer's, so it is only returned together with a valid
+     * checked date, and only where AffiliatePriceVisibility allows it.
+     */
+    private function resolvePick(Collection $variants): ?array
+    {
+        $url = $this->pickUrl();
+
+        if ($url === null) {
             return null;
         }
 
-        $retailer = trim((string) $this->translateAttribute('affiliate_network_slug'));
+        $retailer = $this->firstRetailerSlug();
         $network = $retailer !== '' ? AffiliateNetwork::where('slug', $retailer)->first() : null;
         $checkedDate = $this->resolveCheckedDate();
         $price = $checkedDate === null ? null : $this->resolveReferencePrice();
@@ -230,13 +261,10 @@ class ProductResource extends JsonResource
             'retailer' => $retailer !== '' ? $retailer : null,
             'retailerName' => $network?->name,
             'retailerLogo' => $this->networkLogo($network),
-            // Built from APP_URL, not the request host: the storefront renders on the server and
-            // calls this API at an internal address that a visitor's browser cannot open.
-            // The public storefront host (petposture.com), which forwards /go/pick/* here; not the API host.
-            'goUrl' => rtrim((string) config('app.frontend_url'), '/')."/go/pick/{$slug}",
-            'merchants' => $this->resolveMerchants($slug),
+            'url' => $this->visitorUrl($url),
+            'merchants' => $this->resolveMerchants(),
             'referencePrice' => $price,
-            'variants' => $this->resolvePickVariants($slug, $checkedDate, $variants),
+            'variants' => $this->resolvePickVariants($checkedDate, $variants),
             'priceCheckedDate' => $price === null ? null : $checkedDate,
             'bestForBreeds' => $this->resolveTagList('best_for_breeds'),
             'bestForNotes' => $this->resolveLines('best_for_note'),
@@ -251,20 +279,24 @@ class ProductResource extends JsonResource
 
     /**
      * The buttons for the stores after the first one (for example PetSmart, Amazon), in the order the admin put them.
-     * Like the first, each goes through /go so the click is counted, and its URL is never returned. Like the first
-     * store's, a price is only returned together with a valid checked date.
+     * Each has its link as `url`, so every store has its button whatever its price. A price is only returned together with
+     * a valid checked date, and only where AffiliatePriceVisibility allows it.
      */
-    private function resolveMerchants(string $slug): array
+    private function resolveMerchants(): array
     {
-        return PickMerchants::of($this->resource)->map(function (PickMerchant $merchant) use ($slug): array {
-            $price = $merchant->price_checked_date === null || $merchant->price === null ? null : round((float) $merchant->price, 2);
+        return PickMerchants::of($this->resource)->map(function (PickMerchant $merchant): array {
+            $url = RetailerUrl::web($merchant->url);
+            $entered = $merchant->price_checked_date !== null && $merchant->price !== null
+                ? round((float) $merchant->price, 2)
+                : null;
+            $price = $this->visitorAmount($entered, $merchant->network->slug, $url);
 
             return [
                 'id' => $merchant->id,
                 'retailer' => $merchant->network->slug,
                 'retailerName' => $merchant->network->name,
                 'retailerLogo' => $this->networkLogo($merchant->network),
-                'goUrl' => rtrim((string) config('app.frontend_url'), '/')."/go/pick/{$slug}?merchant={$merchant->id}",
+                'url' => $this->visitorUrl($url),
                 'price' => $price,
                 'priceCheckedDate' => $price === null ? null : $merchant->price_checked_date->format('Y-m-d'),
             ];
@@ -317,7 +349,11 @@ class ProductResource extends JsonResource
 
     private function resolveReferencePrice(): ?float
     {
-        return $this->numericPrice($this->translateAttribute('reference_price'));
+        return $this->visitorAmount(
+            $this->numericPrice($this->translateAttribute('reference_price')),
+            $this->firstRetailerSlug(),
+            $this->pickUrl(),
+        );
     }
 
     private function numericPrice(mixed $value): ?float
@@ -330,10 +366,11 @@ class ProductResource extends JsonResource
     /**
      * The variants a reader can choose between on a Pick page, one per variant that has option values
      * (for example Colour: Camo). Empty unless there are at least two, so a single-variant Pick shows no
-     * selector. A variant's own reference price wins; without one it uses the product's. The retailer URL is
-     * never returned: each variant's button goes through its own /go link so the click is counted.
+     * selector. A variant's own reference price wins; without one it uses the product's, and both only where
+     * AffiliatePriceVisibility allows it. Each variant's button links to its own retailer page, or to the product's
+     * when the variant has none.
      */
-    private function resolvePickVariants(string $slug, ?string $checkedDate, Collection $allVariants): array
+    private function resolvePickVariants(?string $checkedDate, Collection $allVariants): array
     {
         $variants = $allVariants
             ->filter(fn ($variant) => $variant->relationLoaded('values') && $variant->values->isNotEmpty())
@@ -344,9 +381,12 @@ class ProductResource extends JsonResource
             return [];
         }
 
-        $goUrl = rtrim((string) config('app.frontend_url'), '/')."/go/pick/{$slug}";
+        $productUrl = $this->pickUrl();
 
-        return $variants->map(function ($variant) use ($goUrl, $checkedDate): array {
+        return $variants->map(function ($variant) use ($checkedDate, $productUrl): array {
+            $ownUrl = RetailerUrl::web($variant->translateAttribute('external_url'));
+            $destination = $ownUrl ?? $productUrl;
+
             $options = $variant->values->map(fn ($value): array => [
                 'name' => $value->relationLoaded('option') ? $value->option->translate('name') : null,
                 'value' => $value->translate('name'),
@@ -358,8 +398,12 @@ class ProductResource extends JsonResource
                 'options' => $options,
                 'referencePrice' => $checkedDate === null
                     ? null
-                    : ($this->numericPrice($variant->translateAttribute('reference_price')) ?? $this->resolveReferencePrice()),
-                'goUrl' => "{$goUrl}?variant={$variant->id}",
+                    : $this->visitorAmount(
+                        $this->numericPrice($variant->translateAttribute('reference_price')) ?? $this->numericPrice($this->translateAttribute('reference_price')),
+                        $this->firstRetailerSlug(),
+                        $destination,
+                    ),
+                'url' => $this->visitorUrl($destination),
             ];
         })->all();
     }
@@ -476,12 +520,14 @@ class ProductResource extends JsonResource
 
         $inventory = app(InventoryService::class)->stockSnapshot($v);
 
+        $variantUrl = RetailerUrl::web($v->translateAttribute('external_url')) ?? $this->pickUrl();
+
         return [
             'id' => (int) $v->id,
             'sku' => $v->sku,
             'name' => $v->translateAttribute('name'),
-            'price' => $this->minorToDecimal($variantPrice?->getRawOriginal('price')),
-            'comparePrice' => $this->minorToDecimal($variantPrice?->getRawOriginal('compare_price')),
+            'price' => $this->visitorAmount($this->minorToDecimal($variantPrice?->getRawOriginal('price')), $this->firstRetailerSlug(), $variantUrl),
+            'comparePrice' => $this->visitorAmount($this->minorToDecimal($variantPrice?->getRawOriginal('compare_price')), $this->firstRetailerSlug(), $variantUrl),
             'stock' => $inventory['stock'],
             'available' => $inventory['available'],
             'lowStockWarning' => $inventory['lowStockWarning'],
