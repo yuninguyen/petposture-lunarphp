@@ -1,7 +1,10 @@
 import './globals.css';
+import '@fontsource/hanken-grotesk/400.css';
+import '@fontsource/hanken-grotesk/700.css';
+import '@fontsource/lato/700.css';
+import '@fontsource/dancing-script/400.css';
 
 import type { Metadata } from 'next';
-import { Hanken_Grotesk, Lato, Dancing_Script } from 'next/font/google';
 import { CartProvider } from '@/context/CartContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { WishlistProvider } from '@/context/WishlistContext';
@@ -13,10 +16,6 @@ import { GoogleAnalytics } from '@/components/GoogleAnalytics';
 import { SITE_URL } from '@/lib/site';
 import { getApiBaseUrl } from '@/lib/api';
 import { STOREFRONT_SETTINGS_TAG } from '@/lib/storefront-cache-tags';
-
-const hankenGrotesk = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '700'], display: 'swap' });
-const lato = Lato({ subsets: ['latin'], weight: ['700'], display: 'swap' });
-const dancingScript = Dancing_Script({ subsets: ['latin'], weight: ['400'], display: 'swap' });
 
 const DEFAULT_DESCRIPTION = 'Breed-focused pet product recommendations based on practical fit, materials, usability and everyday comfort.';
 
@@ -93,9 +92,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang="en"
       style={
         {
-          '--font-hanken': `${hankenGrotesk.style.fontFamily}, "Avenir Next", "Segoe UI", sans-serif`,
-          '--font-lato': `${lato.style.fontFamily}, "Arial Narrow", "Segoe UI", sans-serif`,
-          '--font-dancing': `${dancingScript.style.fontFamily}, "Brush Script MT", cursive`,
+          '--font-hanken': `'Hanken Grotesk', "Avenir Next", "Segoe UI", sans-serif`,
+          '--font-lato': `'Lato', "Arial Narrow", "Segoe UI", sans-serif`,
+          '--font-dancing': `'Dancing Script', "Brush Script MT", cursive`,
         } as React.CSSProperties
       }
     >
