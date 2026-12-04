@@ -1,23 +1,29 @@
 import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DynamicAttributeFields } from './DynamicAttributeFields';
 import { variantDefaults, variantFormSchema, variantPayload, validateRequiredAttributes, type VariantFormOutput, type VariantFormValues } from './ProductSchema';
 import { variantFieldsFor } from './pickKind';
+import { isAmazonRetailer } from '@/features/affiliate-networks/isAmazonRetailer';
 import type { ProductVariant, TaxClass, UpdateVariantPayload } from './api';
 
 const dimensionUnits = ['mm', 'cm', 'm', 'in', 'ft']; const weightUnits = ['g', 'kg', 'lbs'];
-export function VariantEditModal({ variant, taxClasses, isSaving, onClose, onSave, inline = false, isPick = true }: { variant: ProductVariant | null; taxClasses: TaxClass[]; isSaving: boolean; onClose: () => void; onSave: (payload: UpdateVariantPayload) => Promise<void>; inline?: boolean; isPick?: boolean }) {
+export function VariantEditModal({ variant, taxClasses, isSaving, onClose, onSave, inline = false, isPick = true, productRetailer = null }: { variant: ProductVariant | null; taxClasses: TaxClass[]; isSaving: boolean; onClose: () => void; onSave: (payload: UpdateVariantPayload) => Promise<void>; inline?: boolean; isPick?: boolean; productRetailer?: { slug: string; url: string } | null }) {
   const { t } = useTranslation();
   const { register, control, handleSubmit, reset, setError, formState: { errors } } = useForm<VariantFormValues, unknown, VariantFormOutput>({ resolver: zodResolver(variantFormSchema) });
   useEffect(() => { if (variant) reset(variantDefaults(variant)); }, [variant, reset]);
+  const ownUrl = String(useWatch({ control, name: 'attributes.external_url' }) ?? '').trim();
   if (!variant) return null;
-  // The retailer link of a variant only belongs to a Pick. A stored reference price is not shown here; it stays in the
-  // form values (variantDefaults), so a save sends it back unchanged.
-  const attributes = variantFieldsFor(variant.attributes, isPick);
+  // The retailer link of a variant only belongs to a Pick. A variant with its own link is judged by that link alone; one
+  // without takes the Pick's store. A reference price is shown only where it is not Amazon (see AffiliatePriceVisibility);
+  // otherwise it stays in the form values (variantDefaults), so a save sends it back unchanged.
+  const priceAllowed = ownUrl !== ''
+    ? !isAmazonRetailer(null, ownUrl)
+    : productRetailer !== null && !isAmazonRetailer(productRetailer.slug, productRetailer.url);
+  const attributes = variantFieldsFor(variant.attributes, isPick, priceAllowed);
   const submit = handleSubmit(async (parsed) => { const attrErrors = validateRequiredAttributes(attributes, parsed.attributes); if (Object.keys(attrErrors).length) { Object.entries(attrErrors).forEach(([path, message]) => setError(`attributes.${path}` as any, { message: t(message) })); return; } await onSave(variantPayload(parsed)); });
   const fields = <div className={inline ? 'space-y-7 pt-6' : 'space-y-7 p-6'}>
     <Section title={t('products.identifiers')}><div className="grid gap-4 sm:grid-cols-2"><TextField label={t('products.sku')} register={register('sku')} error={errors.sku?.message}/><TextField label="GTIN" register={register('gtin')}/><TextField label="MPN" register={register('mpn')}/><TextField label="EAN" register={register('ean')}/></div></Section>

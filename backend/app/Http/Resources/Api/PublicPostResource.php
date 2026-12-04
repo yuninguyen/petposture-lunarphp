@@ -42,7 +42,8 @@ class PublicPostResource extends PostResource
                 // The buy link is the retailer's own, with the Associate tag when it is an amazon.com link. A link that
                 // is not a public web address is left out, so the card has no button.
                 $link = AmazonAssociates::forVisitors($item['affiliate_url'] ?? null);
-                $figuresShown = AffiliatePriceVisibility::shownToVisitors($item['retailer'] ?? null, $link);
+                $checkedAt = $item['metadata']['checked_at'] ?? null;
+                $priceShown = AffiliatePriceVisibility::shownToVisitors($item['retailer'] ?? null, $link, $checkedAt);
 
                 $visible = [
                     ...$item,
@@ -50,20 +51,20 @@ class PublicPostResource extends PostResource
                     'image_url' => $this->resolveAssetUrl($item['image_url'] ?? null),
                     'retailer_label' => $network?->name ?? $item['retailer'] ?? null,
                     'retailer_logo' => $network ? $this->resolveAssetUrl($network->logo) : null,
-                    // Older items were seeded with string numerics in metadata JSON;
-                    // the frontend does a strict `typeof === 'number'` check on rating.
-                    'rating' => isset($item['rating']) && $item['rating'] !== '' ? (float) $item['rating'] : null,
+                    // A star rating is never sent for an affiliate item (see AffiliatePriceVisibility).
+                    'rating' => null,
                     'price_cents' => isset($item['price_cents']) ? (int) $item['price_cents'] : null,
                 ];
                 // An old /go link saved with an item by hand is never sent on.
                 unset($visible['redirect_url']);
 
-                // A price, a rating and the date they were checked (and the page they came from) are typed in by hand:
-                // none of them is sent unless AffiliatePriceVisibility allows it for this retailer.
-                if (! $figuresShown) {
+                // The price and the date it was checked are typed in by hand: both are sent only where AffiliatePriceVisibility
+                // allows it for this retailer. The page the price came from is never sent.
+                if ($priceShown) {
+                    $visible['metadata'] = ['checked_at' => $checkedAt];
+                } else {
                     $visible['price_display'] = null;
                     $visible['price_cents'] = null;
-                    $visible['rating'] = null;
                     unset($visible['metadata']);
                 }
 

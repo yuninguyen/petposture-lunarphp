@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Support;
 
-use App\Support\AffiliatePriceVisibility;
 use App\Support\AmazonAssociates;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,13 +62,5 @@ class AmazonAssociatesTest extends TestCase
         $this->assertTrue(AmazonAssociates::isAmazonUrl('https://www.amazon.co.uk/dp/1'));
         $this->assertFalse(AmazonAssociates::isAmazonUrl('https://amazon.com.example.net/dp/1'));
         $this->assertFalse(AmazonAssociates::isAmazonUrl(null));
-    }
-
-    public function test_no_affiliate_price_or_rating_is_shown_to_visitors_for_any_retailer(): void
-    {
-        $this->assertFalse(AffiliatePriceVisibility::shownToVisitors('chewy', 'https://www.chewy.com/dp/1'));
-        $this->assertFalse(AffiliatePriceVisibility::shownToVisitors('amazon', 'https://www.amazon.com/dp/1'));
-        $this->assertFalse(AffiliatePriceVisibility::shownToVisitors('petsmart', null));
-        $this->assertFalse(AffiliatePriceVisibility::shownToVisitors());
     }
 }

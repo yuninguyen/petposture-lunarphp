@@ -227,7 +227,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 post={toViewModel(post)}
                 recentPosts={recentPosts.map(toViewModel)}
                 picks={Array.isArray(post.picks) ? post.picks : []}
-                picksCheckedAt={new Date().toISOString()}
             />
         </>
     );

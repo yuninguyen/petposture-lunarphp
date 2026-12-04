@@ -5,7 +5,6 @@ import {
     filterPicksBySolution,
     formatPickDate,
     humanizeSlug,
-    isPickPriceFresh,
     offeredPickSorts,
     pickBreeds,
     pickCardPrice,
@@ -81,9 +80,8 @@ describe('pickMerchantCtaLabel', () => {
 
 describe('the price table', () => {
     const second = (price: number | null, priceCheckedDate: string | null) => ({ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/?retailer=second', price, priceCheckedDate });
-    const now = new Date('2026-11-21T12:00:00Z');
     const lower = (chewy: number, petsmart: number, chewyDate = '2026-11-21', petsmartDate = '2026-11-21') =>
-        pickLowerPrice(pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: chewyDate, merchants: [second(petsmart, petsmartDate)] }), null, false, 'bowl'), now);
+        pickLowerPrice(pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: chewyDate, merchants: [second(petsmart, petsmartDate)] }), null, false, 'bowl'));
 
     it('has one row for one store and two, Chewy first, with a second store', () => {
         expect(pickPriceRows(pick(), null, false, 'bowl').map((row) => row.key)).toEqual(['first']);
@@ -164,7 +162,7 @@ describe('the price table', () => {
 
         expect(rows[1].price).toBeNull();
         expect(rows[1].url).toBe('https://retailer.example/?retailer=second');
-        expect(pickLowerPrice(rows, now)).toEqual({});
+        expect(pickLowerPrice(rows)).toEqual({});
     });
 
     it('names the cheaper store and the saving in dollars and cents', () => {
@@ -184,16 +182,14 @@ describe('the price table', () => {
         expect(lower(10.1 + 0.2, 9.3)).toEqual({ 'merchant-1': '$1.00' });
     });
 
-    it('stays silent when either check is more than 30 days old, and says it when it is exactly 30', () => {
-        expect(lower(64.99, 40.99, '2026-10-01')).toEqual({});
-        expect(lower(64.99, 40.99, '2026-11-21', '2026-10-01')).toEqual({});
+    it('marks the lower store from the prices the API sent, whatever their dates: the API decides what it sends', () => {
+        expect(lower(64.99, 40.99, '2026-10-01', '2026-11-21')).toEqual({ 'merchant-1': '$24.00' });
+        expect(lower(64.99, 40.99, '2026-11-21', '2026-10-01')).toEqual({ 'merchant-1': '$24.00' });
         expect(lower(64.99, 40.99, '2026-10-22')).toEqual({ 'merchant-1': '$24.00' });
-        expect(lower(64.99, 40.99, '2026-10-21')).toEqual({});
-        expect(lower(64.99, 40.99, '2026-11-22')).toEqual({});
     });
 
     it('has no comparison for a single store', () => {
-        expect(pickLowerPrice(pickPriceRows(pick(), null, false, 'bowl'), now)).toEqual({});
+        expect(pickLowerPrice(pickPriceRows(pick(), null, false, 'bowl'))).toEqual({});
     });
 
     it('reads the product from the colour and size of the quick specs', () => {
@@ -405,31 +401,15 @@ describe('picksHref', () => {
     });
 });
 
-describe('a price on a list card goes away once its check date is more than 30 days old', () => {
-    const now = new Date('2026-12-14T12:00:00Z');
-
-    it('keeps the price for a check up to 30 days ago', () => {
-        expect(isPickPriceFresh(pick({ priceCheckedDate: '2026-11-15' }), now)).toBe(true);
-        expect(isPickPriceFresh(pick({ priceCheckedDate: '2026-11-14' }), now)).toBe(true);
+describe('a price on a list card is the one the API sent, with its date', () => {
+    it('gives the same price parts as the Pick page when the API sent a price and its date', () => {
+        expect(pickCardPrice(pick({ priceCheckedDate: '2026-11-15' }))).toEqual(pickPriceParts(pick({ priceCheckedDate: '2026-11-15' })));
+        expect(pickCardPrice(pick({ priceCheckedDate: '2026-11-01' }))).toEqual(pickPriceParts(pick({ priceCheckedDate: '2026-11-01' })));
     });
 
-    it('drops it from the 31st day', () => {
-        expect(isPickPriceFresh(pick({ priceCheckedDate: '2026-11-13' }), now)).toBe(false);
-        expect(isPickPriceFresh(pick({ priceCheckedDate: '2025-01-01' }), now)).toBe(false);
-    });
-
-    it('does not trust a date in the future or a missing one', () => {
-        expect(isPickPriceFresh(pick({ priceCheckedDate: '2027-01-01' }), now)).toBe(false);
-        expect(isPickPriceFresh(pick({ priceCheckedDate: null }), now)).toBe(false);
-    });
-
-    it('gives the same price parts as the Pick page while fresh, and nothing once stale', () => {
-        expect(pickCardPrice(pick({ priceCheckedDate: '2026-11-15' }), now)).toEqual(pickPriceParts(pick({ priceCheckedDate: '2026-11-15' })));
-        expect(pickCardPrice(pick({ priceCheckedDate: '2026-11-01' }), now)).toBeNull();
-    });
-
-    it('still has no price without a reference price, however fresh the date', () => {
-        expect(pickCardPrice(pick({ referencePrice: null, priceCheckedDate: '2026-12-01' }), now)).toBeNull();
+    it('has no price without a reference price or without its date', () => {
+        expect(pickCardPrice(pick({ referencePrice: null, priceCheckedDate: '2026-12-01' }))).toBeNull();
+        expect(pickCardPrice(pick({ priceCheckedDate: null }))).toBeNull();
     });
 });
 
@@ -538,7 +518,6 @@ describe('the sorts a Picks list offers', () => {
 describe('a list of stores', () => {
     const store = (id: number, retailer: string, retailerName: string, price: number | null, priceCheckedDate: string | null, retailerLogo: string | null = null) =>
         ({ id, retailer, retailerName, retailerLogo, url: `https://retailer.example/?merchant=${id}`, price, priceCheckedDate });
-    const now = new Date('2026-11-21T12:00:00Z');
     const rowsFor = (chewy: number, ...others: [number, number | null][]) =>
         pickPriceRows(pick({ referencePrice: chewy, priceCheckedDate: '2026-11-21', merchants: others.map(([id, price]) => store(id, `shop-${id}`, `Shop ${id}`, price, price === null ? null : '2026-11-21')) }), null, false, 'bowl');
 
@@ -586,36 +565,34 @@ describe('a list of stores', () => {
 
     it('marks only the cheapest store, by how far it is below the second cheapest', () => {
         // Chewy 50, A 45, B 40, C 49.50: B is the cheapest and A the second, so B saves $5.00 and nobody else is marked
-        expect(pickLowerPrice(rowsFor(50, [1, 45], [2, 40], [3, 49.5]), now)).toEqual({ 'merchant-2': '$5.00' });
+        expect(pickLowerPrice(rowsFor(50, [1, 45], [2, 40], [3, 49.5]))).toEqual({ 'merchant-2': '$5.00' });
     });
 
     it('marks the cheapest of three even when it is not next to the first: Amazon $36.99 against PetSmart $40.99', () => {
         const rows = pickPriceRows(pick({ referencePrice: 49.99, priceCheckedDate: '2026-11-21', merchants: [store(1, 'petsmart', 'PetSmart', 40.99, '2026-11-21'), store(2, 'amazon', 'Amazon', 36.99, '2026-11-21')] }), null, false, 'bowl');
 
-        expect(pickLowerPrice(rows, now)).toEqual({ 'merchant-2': '$4.00' });
+        expect(pickLowerPrice(rows)).toEqual({ 'merchant-2': '$4.00' });
     });
 
     it('marks the first store when it is the cheapest, by how far it is below the next cheapest', () => {
-        expect(pickLowerPrice(rowsFor(40, [1, 45], [2, 50]), now)).toEqual({ first: '$5.00' });
+        expect(pickLowerPrice(rowsFor(40, [1, 45], [2, 50]))).toEqual({ first: '$5.00' });
         // not when the next cheapest is within a dollar
-        expect(pickLowerPrice(rowsFor(40, [1, 40.5], [2, 50]), now)).toEqual({});
+        expect(pickLowerPrice(rowsFor(40, [1, 40.5], [2, 50]))).toEqual({});
     });
 
     it('marks nothing when the two lowest prices are equal or within a dollar', () => {
-        expect(pickLowerPrice(rowsFor(50, [1, 40], [2, 40]), now)).toEqual({});
-        expect(pickLowerPrice(rowsFor(50, [1, 40], [2, 40.99]), now)).toEqual({});
-        expect(pickLowerPrice(rowsFor(50, [1, 40], [2, 41]), now)).toEqual({ 'merchant-1': '$1.00' });
+        expect(pickLowerPrice(rowsFor(50, [1, 40], [2, 40]))).toEqual({});
+        expect(pickLowerPrice(rowsFor(50, [1, 40], [2, 40.99]))).toEqual({});
+        expect(pickLowerPrice(rowsFor(50, [1, 40], [2, 41]))).toEqual({ 'merchant-1': '$1.00' });
     });
 
-    it('compares only the prices that are current: a stale store is neither marked nor used as the price to beat', () => {
-        const stale = (chewyDate: string) => pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: chewyDate, merchants: [store(1, 'a', 'A', 40, '2026-09-01'), store(2, 'b', 'B', 44, '2026-11-21'), store(3, 'c', 'C', 47, '2026-11-20')] }), null, false, 'bowl');
+    it('compares only the prices the API sent: a store with no price is neither marked nor used as the price to beat', () => {
+        const withoutFirst = pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: '2026-11-21', merchants: [store(1, 'a', 'A', null, null), store(2, 'b', 'B', 44, '2026-11-21'), store(3, 'c', 'C', 47, '2026-11-20')] }), null, false, 'bowl');
 
-        // A is the cheapest but its check is old: B (44) is compared with C (47)
-        expect(pickLowerPrice(stale('2026-11-21'), now)).toEqual({ 'merchant-2': '$3.00' });
-        // the first store's own check being old takes it out as well
-        expect(pickLowerPrice(stale('2026-09-01'), now)).toEqual({ 'merchant-2': '$3.00' });
-        // one current price is nothing to compare with
-        expect(pickLowerPrice(pickPriceRows(pick({ referencePrice: 50, priceCheckedDate: '2026-09-01', merchants: [store(1, 'a', 'A', 40, '2026-11-21')] }), null, false, 'bowl'), now)).toEqual({});
+        // A has no price, so B (44) is compared with C (47)
+        expect(pickLowerPrice(withoutFirst)).toEqual({ 'merchant-2': '$3.00' });
+        // one price is nothing to compare with
+        expect(pickLowerPrice(pickPriceRows(pick({ referencePrice: null, priceCheckedDate: null, merchants: [store(2, 'b', 'B', 44, '2026-11-21')] }), null, false, 'bowl'))).toEqual({});
     });
 });
 

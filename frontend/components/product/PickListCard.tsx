@@ -3,13 +3,13 @@ import Link from 'next/link';
 import { humanizeSlug, pickCardPrice, pickRetailerName, pickTakeSummary, type PickProduct } from '@/lib/pick';
 
 // A Pick on the /picks list. It only ever links to the Pick's own page; the retailer is opened from there, by the
-// one tracked button. The price is the retailer's, with the date it was checked, and goes away once that is stale.
+// one tracked button. The price is the retailer's, with the date it was checked, and only where the API sends it.
 // There is no sale badge or struck-through price: the API has no compare price for a Pick.
-export function PickListCard({ product, allBreedsCount, now }: { product: PickProduct; allBreedsCount: number; now: Date }) {
+export function PickListCard({ product, allBreedsCount }: { product: PickProduct; allBreedsCount: number }) {
     const { pick } = product;
     const take = pickTakeSummary(pick.ourTake);
     const bestFor = pick.bestForNotes[0] ?? null;
-    const price = pickCardPrice(pick, now);
+    const price = pickCardPrice(pick);
     const retailer = pickRetailerName(pick);
     const suitsEveryBreed = pick.bestForBreeds.length > 2 && pick.bestForBreeds.length === allBreedsCount;
     const breedChips = suitsEveryBreed ? [`All ${allBreedsCount} breeds`] : pick.bestForBreeds.map(humanizeSlug);

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import type { Product } from '../../types/shop';
 import { MentionedPicks } from './MentionedPicks';
 
-const NOW = '2026-11-16T12:00:00Z';
 
 const pickProduct = (slug: string, name: string, brand: string, overrides: { priceCheckedDate?: string | null; referencePrice?: number | null } = {}) =>
     ({
@@ -19,7 +18,7 @@ const pickProduct = (slug: string, name: string, brand: string, overrides: { pri
     }) as unknown as Product;
 
 const render = (picks: Product[]) =>
-    renderToStaticMarkup(<MentionedPicks picks={picks} postTitle="Tilted Bowl vs Slow Feeder" now={NOW} />);
+    renderToStaticMarkup(<MentionedPicks picks={picks} postTitle="Tilted Bowl vs Slow Feeder" />);
 
 describe('MentionedPicks', () => {
     it('shows the section with each pick: tag, brand, name, retailer price with the checked date, and a link to the pick', () => {
@@ -47,15 +46,20 @@ describe('MentionedPicks', () => {
         expect(render([shopProduct])).toBe('');
     });
 
-    it('keeps the card but drops the price once its check is more than 30 days old, or when it has no date', () => {
-        const stale = render([pickProduct('old', 'Old bowl', 'B', { priceCheckedDate: '2026-09-01' })]);
+    it('keeps the card but shows no price when the API sent none or no date for it', () => {
         const undated = render([pickProduct('undated', 'Undated bowl', 'B', { priceCheckedDate: null })]);
 
-        for (const html of [stale, undated]) {
-            expect(html).toContain('href="/picks/');
-            expect(html).not.toContain('$25.99');
-            expect(html).not.toContain('Checked');
-        }
+        expect(undated).toContain('href="/picks/undated"');
+        expect(undated).not.toContain('$25.99');
+        expect(undated).not.toContain('Checked');
+    });
+
+    it('says prices are not listed only when no card shows one', () => {
+        expect(render([pickProduct('undated', 'Undated bowl', 'B', { priceCheckedDate: null })])).toContain('we don’t list them');
+        const mixed = render([pickProduct('priced', 'Priced bowl', 'B'), pickProduct('undated', 'Undated bowl', 'B', { priceCheckedDate: null })]);
+
+        expect(mixed).not.toContain('we don’t list them');
+        expect(mixed).toContain('Where we show a price, it is the retailer’s price we checked, with the date next to it.');
     });
 
     it('has no cart, buy button or retailer link: it only opens the pick page', () => {

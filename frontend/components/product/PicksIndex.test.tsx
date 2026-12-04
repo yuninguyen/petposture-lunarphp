@@ -6,7 +6,6 @@ import type { ProductPick } from '../../types/shop';
 import type { PickProduct } from '../../lib/pick';
 import { PicksIndex } from './PicksIndex';
 
-const NOW = new Date('2026-11-16T12:00:00Z');
 const DISCLAIMER = "Based on the seller's description and customer reviews — we haven't tested this ourselves.";
 
 const pick: ProductPick = {
@@ -39,7 +38,7 @@ const harness = pickProduct('puppia-vest', 'Puppia Vest', ['pug']);
 // renderToStaticMarkup writes an apostrophe as &#x27;, which would make every sentence below unreadable.
 const render = (props: Partial<React.ComponentProps<typeof PicksIndex>> = {}) =>
     renderToStaticMarkup(
-        <PicksIndex allPicks={[bowl, harness]} breed={null} solution={null} now={NOW} {...props} />,
+        <PicksIndex allPicks={[bowl, harness]} breed={null} solution={null} {...props} />,
     ).replace(/&#x27;/g, "'");
 
 describe('PicksIndex pages', () => {
@@ -254,8 +253,8 @@ describe('PicksIndex cards', () => {
         expect(html).toContain('Checked 15 Nov 2026 — check current price');
     });
 
-    it('drops the price from a card once its check is more than 30 days old, but keeps the card', () => {
-        const html = render({ allPicks: [bowl], now: new Date('2026-12-30T12:00:00Z') });
+    it('keeps a card without a price when the API sent none, and shows no price text for it', () => {
+        const html = render({ allPicks: [{ ...bowl, pick: { ...bowl.pick, referencePrice: null, priceCheckedDate: null } }] });
 
         expect(html).not.toContain('$25.99');
         expect(html).not.toContain('Checked 15 Nov 2026');
@@ -425,7 +424,17 @@ describe('PicksIndex "How we choose"', () => {
         expect(html).toContain('1 · Matched to a body shape first');
         expect(html).toContain('2 · Checked against real reviews');
         expect(html).toContain('3 · Check the price at the store');
-        expect(html).toContain('Prices change often, so we don’t list them. See the retailer for the current price.');
+        // the default list has a priced Pick, so the copy says a price is shown with its date
+        expect(html).toContain('Where we show a price, it is the retailer’s price we checked, with the date next to it.');
+    });
+
+    it('says a price is shown with its date only when the list shows one, so the copy is true for a mix', () => {
+        const unpriced = { ...bowl, pick: { ...bowl.pick, referencePrice: null, priceCheckedDate: null } };
+        const mixed = render({ allPicks: [bowl, unpriced] });
+
+        expect(mixed).toContain('Where we show a price, it is the retailer’s price we checked, with the date next to it.');
+        expect(mixed).not.toContain("we don’t list them");
+        expect(render({ allPicks: [unpriced] })).toContain("Prices change often, so we don’t list them.");
     });
 
     it('is not shown when there is nothing to list, so an empty page stays short', () => {
