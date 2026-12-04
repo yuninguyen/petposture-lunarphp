@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api;
 
 use App\Models\AffiliateNetwork;
+use App\Models\Post;
 use App\Support\AffiliatePriceVisibility;
 use App\Support\AmazonAssociates;
 use App\Support\PublicHtmlLinks;
@@ -12,6 +13,8 @@ use Illuminate\Http\Request;
  * A post as a reader sees it on the storefront. The buy links are the retailers' own (with the Associate tag where it
  * applies), and the links of a link that is not a public web address are left out. A price, rating or check date typed
  * in by hand is sent only where AffiliatePriceVisibility allows it. The admin keeps the stored values: see PostResource.
+ *
+ * @mixin Post
  */
 class PublicPostResource extends PostResource
 {
