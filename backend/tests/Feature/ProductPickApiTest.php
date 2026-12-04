@@ -6,6 +6,7 @@ use App\Models\AffiliateNetwork;
 use App\Models\PickMerchant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Lunar\FieldTypes\Text;
 use Lunar\Models\Channel;
@@ -22,6 +23,26 @@ use Tests\TestCase;
 class ProductPickApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * Every check in this file is made on this day. The fixture's default checked date (2026-11-14) is then older than seven
+     * days, so its prices are not sent unless a test gives a fresh date.
+     */
+    private const TODAY = '2026-12-05 12:00:00';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow(self::TODAY);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
 
     private const CHEWY_URL = 'https://www.chewy.com/necoichi-raised-cat-bowl/dp/123456';
 
@@ -85,7 +106,7 @@ class ProductPickApiTest extends TestCase
         $this->assertSame('chewy', $pick['retailer']);
         $this->assertSame('Chewy', $pick['retailerName']);
         $this->assertSame(self::CHEWY_URL, $pick['url']);
-        // The reference price was typed in by hand: it is never sent, with or without its checked date.
+        // The default checked date is older than seven days, so the reference price is not sent.
         $this->assertNull($pick['referencePrice']);
         $this->assertNull($pick['priceCheckedDate']);
         $this->assertSame(['french-bulldog', 'pug'], $pick['bestForBreeds']);
@@ -236,7 +257,7 @@ class ProductPickApiTest extends TestCase
 
     public function test_the_reference_price_is_withheld_without_a_valid_checked_date(): void
     {
-        foreach (['' => 'no-date', 'yesterday' => 'bad-text', '2026-13-45' => 'bad-date'] as $date => $slug) {
+        foreach (['' => 'no-date', 'yesterday' => 'bad-text', '2026-13-45' => 'bad-date', '2026-12-05 10:00:00' => 'datetime'] as $date => $slug) {
             $this->pick(['price_checked_date' => (string) $date], $slug);
 
             $pick = $this->listed($slug)['pick'];
@@ -246,16 +267,90 @@ class ProductPickApiTest extends TestCase
         }
     }
 
+    public function test_the_reference_price_is_sent_with_its_date_only_while_the_date_is_fresh(): void
+    {
+        // Today, yesterday and a week old are shown; tomorrow (time zones) is allowed; older or two days ahead is not.
+        $cases = [
+            ['2026-12-05', true], ['2026-11-28', true], ['2026-12-06', true],
+            ['2026-11-27', false], ['2026-12-07', false],
+        ];
+
+        foreach ($cases as $index => [$date, $shown]) {
+            $this->pick(['price_checked_date' => $date], "fresh-{$index}");
+
+            $pick = $this->listed("fresh-{$index}")['pick'];
+
+            $this->assertSame($shown ? 49.96 : null, $pick['referencePrice'], "price for {$date}");
+            $this->assertSame($shown ? $date : null, $pick['priceCheckedDate'], "date for {$date}");
+        }
+    }
+
+    public function test_a_reference_price_of_a_retailer_that_is_not_amazon_is_sent_with_its_date(): void
+    {
+        $this->pick(['price_checked_date' => '2026-12-03']);
+
+        $pick = $this->listed()['pick'];
+
+        $this->assertSame(49.96, $pick['referencePrice']);
+        $this->assertSame('2026-12-03', $pick['priceCheckedDate']);
+    }
+
+    public function test_a_pick_price_is_never_sent_for_amazon_by_slug_or_by_any_amazon_link(): void
+    {
+        AffiliateNetwork::query()->firstOrCreate(['slug' => 'amazon'], ['name' => 'Amazon', 'active' => true]);
+        $fresh = '2026-12-03';
+
+        $this->pick(['external_url' => self::AMAZON_URL, 'affiliate_network_slug' => 'amazon', 'price_checked_date' => $fresh], 'amazon-slug');
+        $this->pick(['external_url' => 'https://amzn.to/3AbCdEf', 'price_checked_date' => $fresh], 'amazon-short');
+        $this->pick(['external_url' => 'https://www.amazon.co.uk/dp/B0EXAMPLE01', 'price_checked_date' => $fresh], 'amazon-uk');
+        $this->pick(['affiliate_network_slug' => 'amazon', 'price_checked_date' => $fresh], 'amazon-slug-chewy-link');
+
+        foreach (['amazon-slug', 'amazon-short', 'amazon-uk', 'amazon-slug-chewy-link'] as $slug) {
+            $pick = $this->listed($slug)['pick'];
+
+            $this->assertNull($pick['referencePrice'], $slug);
+            $this->assertNull($pick['priceCheckedDate'], $slug);
+        }
+    }
+
+    public function test_a_pick_never_sends_a_compare_price_even_with_a_fresh_checked_date(): void
+    {
+        $product = $this->pick(['price_checked_date' => '2026-12-03']);
+        $product->variants()->first()->prices()->update(['compare_price' => 3000]);
+
+        $item = $this->listed();
+
+        // The generic fields carry no date, so the price is only in `pick`
+        $this->assertNull($item['price']);
+        $this->assertNull($item['comparePrice']);
+        $this->assertSame([null, null], [$item['variants'][0]['price'], $item['variants'][0]['comparePrice']]);
+        $this->assertSame(49.96, $item['pick']['referencePrice']);
+        $this->assertSame('2026-12-03', $item['pick']['priceCheckedDate']);
+    }
+
+    public function test_a_variant_price_is_never_sent_without_its_check_date(): void
+    {
+        // The first store is Amazon (no price), but one variant has its own page elsewhere
+        $product = $this->pick(['external_url' => self::AMAZON_URL, 'affiliate_network_slug' => 'amazon', 'price_checked_date' => '2026-12-03']);
+        $this->colourVariants($product, [], ['reference_price' => '49.95', 'external_url' => self::CHEWY_URL]);
+
+        $pick = $this->listed()['pick'];
+
+        $this->assertNull($pick['referencePrice']);
+        $this->assertSame([null, 49.95], collect($pick['variants'])->pluck('referencePrice')->all());
+        $this->assertSame('2026-12-03', $pick['priceCheckedDate']);
+    }
+
     public function test_a_reference_price_that_is_not_a_number_is_withheld(): void
     {
-        $this->pick(['reference_price' => 'about fifty']);
+        $this->pick(['reference_price' => 'about fifty', 'price_checked_date' => '2026-12-03']);
 
         $this->assertNull($this->listed()['pick']['referencePrice']);
     }
 
     public function test_a_pick_is_left_out_of_the_price_sort_the_price_filters_and_the_price_range(): void
     {
-        // A Pick's price (22.71) was typed in by hand and is never shown, so it must not order, filter or bound the list.
+        // A Pick's price (22.71) was typed in by hand and is not sent here (its checked date is stale), so it must not order, filter or bound the list.
         $this->pick();
         $shop = $this->pick(['external_url' => '', 'affiliate_network_slug' => ''], 'shop-bowl');
         $shop->variants()->first()->prices()->update(['price' => 1000]);
@@ -363,47 +458,50 @@ class ProductPickApiTest extends TestCase
         $this->assertSame('amazon', $pick['retailer']);
         $this->assertSame('Amazon', $pick['retailerName']);
         $this->assertSame(self::AMAZON_URL, $pick['url']);
-        // A Pick's reference price and its date are never sent, whatever the store
+        // A Pick's reference price and its date are not sent: the default checked date is stale.
         $this->assertNull($pick['referencePrice']);
         $this->assertNull($pick['priceCheckedDate']);
         $this->assertSame([], $pick['merchants']);
     }
 
-    public function test_a_store_price_and_the_first_price_are_never_sent_even_with_a_checked_date(): void
+    public function test_a_store_price_is_sent_with_its_checked_date_for_a_retailer_that_is_not_amazon(): void
     {
         $this->chewy();
-        $product = $this->pick();
-        $this->store($product, 'petsmart', 'PetSmart', self::PETSMART_URL, ['price' => 40.99, 'price_checked_date' => '2026-11-21']);
+        $product = $this->pick(['price_checked_date' => '2026-12-03']);
+        $this->store($product, 'petsmart', 'PetSmart', self::PETSMART_URL, ['price' => 40.99, 'price_checked_date' => '2026-12-04']);
+        $this->store($product, 'amazon', 'Amazon', self::AMAZON_URL, ['price' => 38.50, 'price_checked_date' => '2026-12-04']);
 
         $pick = $this->listed()['pick'];
 
-        $this->assertNull($pick['merchants'][0]['price']);
-        $this->assertNull($pick['merchants'][0]['priceCheckedDate']);
-        $this->assertNull($pick['referencePrice']);
-        $this->assertNull($pick['priceCheckedDate']);
-        // The store's button stays
-        $this->assertSame(self::PETSMART_URL, $pick['merchants'][0]['url']);
+        $this->assertSame(40.99, $pick['merchants'][0]['price']);
+        $this->assertSame('2026-12-04', $pick['merchants'][0]['priceCheckedDate']);
+        // An Amazon store keeps its button but never its price, even with a fresh date
+        $this->assertSame(self::AMAZON_URL, $pick['merchants'][1]['url']);
+        $this->assertNull($pick['merchants'][1]['price']);
+        $this->assertNull($pick['merchants'][1]['priceCheckedDate']);
     }
 
-    public function test_a_store_price_is_never_sent_and_its_button_stays_whatever_the_price_and_date(): void
+    public function test_a_store_price_is_sent_only_with_a_fresh_checked_date_and_its_button_stays_whatever_the_price(): void
     {
         $this->chewy();
 
-        foreach ([
-            ['price' => 40.99],
-            ['price' => 40.99, 'price_checked_date' => null],
-            ['price_checked_date' => '2026-11-21'],
-            ['price' => 40.99, 'price_checked_date' => '2026-11-21'],
-            [],
-        ] as $index => $extra) {
-            $product = $this->pick(slug: "priced-{$index}");
+        $cases = [
+            'no-date' => [['price' => 40.99], null],
+            'no-price' => [['price_checked_date' => '2026-12-04'], null],
+            'stale' => [['price' => 40.99, 'price_checked_date' => '2026-11-27'], null],
+            'fresh' => [['price' => 40.99, 'price_checked_date' => '2026-12-04'], 40.99],
+        ];
+
+        foreach ($cases as $slug => [$extra, $expected]) {
+            $product = $this->pick(slug: "priced-{$slug}");
             $this->store($product, 'petsmart', 'PetSmart', self::PETSMART_URL, $extra);
 
-            $store = $this->listed("priced-{$index}")['pick']['merchants'][0] ?? null;
+            $store = $this->listed("priced-{$slug}")['pick']['merchants'][0] ?? null;
 
-            $this->assertNotNull($store, 'the button stays, case '.$index);
-            $this->assertNull($store['price'], 'case '.$index);
-            $this->assertNull($store['priceCheckedDate'], 'case '.$index);
+            $this->assertNotNull($store, "the button stays, case {$slug}");
+            $this->assertSame(self::PETSMART_URL, $store['url'], $slug);
+            $this->assertSame($expected, $store['price'], $slug);
+            $this->assertSame($expected === null ? null : '2026-12-04', $store['priceCheckedDate'], $slug);
         }
     }
 
@@ -434,6 +532,19 @@ class ProductPickApiTest extends TestCase
         $this->assertSame('https://cdn.example.test/amazon.svg', $pick['merchants'][0]['retailerLogo']);
         // a store with no logo says so, and the page then uses its own artwork or the store's name
         $this->assertNull($pick['merchants'][1]['retailerLogo']);
+    }
+
+    public function test_a_variant_with_its_own_amazon_link_is_not_priced_though_the_pick_is_on_another_store(): void
+    {
+        $product = $this->pick(['price_checked_date' => '2026-12-03']);
+        [$camo, $black] = $this->colourVariants($product, [], ['reference_price' => '49.95', 'external_url' => self::AMAZON_URL]);
+
+        $variants = $this->listed()['pick']['variants'];
+
+        // The Camo variant has no link of its own, so it takes the Pick's store and the product's price
+        $this->assertSame([49.96, self::CHEWY_URL], [$variants[0]['referencePrice'], $variants[0]['url']]);
+        // The Black variant is judged by its own Amazon link: no price, the link stays
+        $this->assertSame([null, self::AMAZON_URL], [$variants[1]['referencePrice'], $variants[1]['url']]);
     }
 
     public function test_an_ordinary_product_keeps_its_offers_json_ld(): void

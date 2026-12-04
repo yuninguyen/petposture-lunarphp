@@ -7,6 +7,7 @@ import { MediaPicker } from '../media/MediaPicker';
 import { TagInput } from '../../components/ui/tag-input';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
+import { isAmazonRetailer } from '../affiliate-networks/isAmazonRetailer';
 
 interface ComparisonItemRepeaterProps {
   control: Control<PostFormValues>;
@@ -18,6 +19,100 @@ interface ComparisonItemRepeaterProps {
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="mt-1 text-xs text-red-600">{message}</p>;
+}
+
+function formatCheckedAt(isoUtc: string): string {
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return isoUtc;
+  return date.toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
+// Backend requires exact format Y-m-d\TH:i:s\Z (no milliseconds).
+function nowAsCheckedAt(): string {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+function CheckedAtInput({ control, index, amazon }: { control: Control<PostFormValues>; index: number; amazon: boolean }) {
+  const { t } = useTranslation();
+
+  return (
+    <Controller
+      control={control}
+      name={`comparison_items.${index}.metadata.checked_at`}
+      render={({ field }) => amazon ? <></> : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => field.onChange(nowAsCheckedAt())}>
+            {t('posts.comparison.mark_verified_now')}
+          </Button>
+          {field.value ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">
+              {formatCheckedAt(field.value)}
+              <button
+                type="button"
+                onClick={() => field.onChange('')}
+                className="text-slate-400 hover:text-slate-600"
+                aria-label={t('posts.comparison.clear_checked_at')}
+              >
+                ×
+              </button>
+            </span>
+          ) : (
+            <span className="text-sm text-slate-400">{t('posts.comparison.not_verified_yet')}</span>
+          )}
+        </div>
+      )}
+    />
+  );
+}
+
+/**
+ * The price and the date it was checked, for a retailer that is not Amazon only (the storefront sends them to a reader
+ * only with a fresh date, see AffiliatePriceVisibility). Both are optional. Where they are not shown, the field is still
+ * registered, so a save sends back exactly what is stored. The price is text, not a number, so a stored value is never
+ * rewritten by the browser.
+ */
+function AffiliatePriceFields({ control, index }: { control: Control<PostFormValues>; index: number }) {
+  const { t } = useTranslation();
+  const retailer = useWatch({ control, name: `comparison_items.${index}.retailer` });
+  const affiliateUrl = useWatch({ control, name: `comparison_items.${index}.affiliate_url` });
+  const amazon = isAmazonRetailer(retailer, affiliateUrl);
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Controller
+        control={control}
+        name={`comparison_items.${index}.price_display`}
+        render={({ field }) =>
+          amazon ? (
+            <></>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.price_display')}</label>
+              <Input
+                name={field.name}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                onChange={field.onChange}
+                value={field.value ?? ''}
+                inputMode="decimal"
+                placeholder="64.99"
+                className="shadow-sm"
+              />
+              <p className="mt-1 text-xs text-gray-400">{t('posts.comparison.price_hint')}</p>
+            </div>
+          )
+        }
+      />
+      <div>
+        {amazon ? null : <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.comparison.checked_at')}</label>}
+        <CheckedAtInput control={control} index={index} amazon={amazon} />
+        {amazon ? null : <p className="mt-1 text-xs text-gray-400">{t('posts.comparison.checked_at_hint')}</p>}
+      </div>
+    </div>
+  );
 }
 
 function HighlightBadgeInput({ control, index }: { control: Control<PostFormValues>; index: number }) {
@@ -99,13 +194,11 @@ export function ComparisonItemRepeater({ control, register, affiliateNetworks, e
               </Button>
             </div>
 
-            {/* Price, compare price, rating, source and check date are typed in by hand and no longer edited here. They are
-                kept registered, so a save sends back exactly what is stored and changes nothing. */}
-            <input type="hidden" {...register(`comparison_items.${index}.price_display`)} />
+            {/* The compare price, rating and source are not edited here. They are kept registered, so a save sends back
+                exactly what is stored and changes nothing. The price and its date are edited in AffiliatePriceFields. */}
             <input type="hidden" {...register(`comparison_items.${index}.price_cents`)} />
             <input type="hidden" {...register(`comparison_items.${index}.rating`)} />
             <input type="hidden" {...register(`comparison_items.${index}.metadata.source_url`)} />
-            <input type="hidden" {...register(`comparison_items.${index}.metadata.checked_at`)} />
 
             {isExpanded && (
               <div className="space-y-3 border-t border-gray-300 p-3">
@@ -175,6 +268,8 @@ export function ComparisonItemRepeater({ control, register, affiliateNetworks, e
                     </div>
                   </div>
                 </div>
+
+                <AffiliatePriceFields control={control} index={index} />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>

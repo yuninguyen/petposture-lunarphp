@@ -170,29 +170,12 @@ export function pickProducts(products: Product[]): PickProduct[] {
     return products.filter((product): product is PickProduct => Boolean(product.pick));
 }
 
-/** A price on a list card is hidden once its check date is older than this; the Pick page keeps showing it with its date. */
-export const PICK_PRICE_MAX_AGE_DAYS = 30;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function isFreshDate(isoDate: string | null | undefined, now: Date): boolean {
-    if (!isoDate) return false;
-
-    const checked = new Date(`${isoDate}T00:00:00Z`).getTime();
-    if (Number.isNaN(checked)) return false;
-
-    const ageDays = Math.floor((now.getTime() - checked) / DAY_MS);
-
-    return ageDays >= 0 && ageDays <= PICK_PRICE_MAX_AGE_DAYS;
-}
-
-export function isPickPriceFresh(pick: ProductPick, now: Date): boolean {
-    return isFreshDate(pick.priceCheckedDate, now);
-}
-
-/** The price line of a list card: the Pick page's price parts, but only while the check is recent enough. */
-export function pickCardPrice(pick: ProductPick, now: Date): ReturnType<typeof pickPriceParts> {
-    return isPickPriceFresh(pick, now) ? pickPriceParts(pick) : null;
+/**
+ * The price line of a list card. Whether a price is sent at all (and how old its check may be) is decided by the API, so
+ * a price that arrives is shown with its date and nothing is judged here.
+ */
+export function pickCardPrice(pick: ProductPick): ReturnType<typeof pickPriceParts> {
+    return pickPriceParts(pick);
 }
 
 /**
@@ -413,14 +396,13 @@ export function pickPriceRows(pick: ProductPick, selected: PickVariant | null, h
 /**
  * Which store is the lowest, as { row key: "$4.00" }: only the cheapest store is marked, and the amount is how far it is
  * below the next cheapest ("Save $4.00" against the second lowest price). Empty when there is nothing fair to say: fewer
- * than two prices to compare, or a difference under a dollar (so a tie marks nothing). Only prices that are current
- * count: a price with no date, or checked more than 30 days ago, is left out, so such a store is neither marked nor used
- * as the price the cheapest one is compared with. With two stores this is the old rule: the cheaper of the two, by the
- * difference between them.
+ * than two prices to compare, or a difference under a dollar (so a tie marks nothing). Only the prices the API sent
+ * count (a row has a price only with its date), so a store without one is neither marked nor used as the price the
+ * cheapest one is compared with. With two stores this is the old rule: the cheaper of the two, by the difference between them.
  */
-export function pickLowerPrice(rows: PickPriceRow[], now: Date): Record<string, string> {
+export function pickLowerPrice(rows: PickPriceRow[]): Record<string, string> {
     const current = rows
-        .flatMap((row) => (row.cents !== null && isFreshDate(row.checkedDate, now) ? [{ key: row.key, cents: row.cents }] : []))
+        .flatMap((row) => (row.cents !== null ? [{ key: row.key, cents: row.cents }] : []))
         .sort((a, b) => a.cents - b.cents);
 
     if (current.length < 2) return {};

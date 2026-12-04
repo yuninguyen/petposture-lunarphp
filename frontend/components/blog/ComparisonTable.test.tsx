@@ -21,7 +21,9 @@ const chewyItem = {
     retailer_label: 'Chewy',
     price_display: '64.99',
     price_cents: 6499,
-    rating: 4,
+    // The API sends the price with the date it was checked, and never a rating for an affiliate item.
+    metadata: { checked_at: '2026-12-04T10:00:00Z' },
+    rating: null,
     affiliate_url: 'https://www.chewy.com/dp/123456',
 };
 
@@ -39,12 +41,20 @@ describe('ComparisonTable markup', () => {
         expect(html.match(/target="_blank"/g)?.length).toBe(2);
     });
 
-    it('shows no price, rating or check date for the Amazon item, and keeps the other item\'s', () => {
+    it('shows the price with its check date for the other item, and no price or date for the Amazon item', () => {
         expect(html).toContain('$64.99');
-        expect(html.match(/aria-label="4 out of 5"/g)?.length).toBe(1);
+        expect(html).toContain('Checked 4 Dec 2026');
         const amazonCard = html.split('Rabbitgoo harness')[1].split('Necoichi bowl')[0];
         expect(amazonCard).not.toContain('$');
-        expect(amazonCard).not.toContain('out of 5');
+        expect(amazonCard).not.toContain('Checked');
+    });
+
+    it('shows no price without its check date, so a price never appears undated', () => {
+        const undated = renderToStaticMarkup(<ComparisonTable data={{ disclosure_shown: true, items: [{ ...chewyItem, metadata: null }] }} />);
+
+        expect(undated).not.toContain('$64.99');
+        expect(undated).not.toContain('Checked');
+        expect(undated).toContain('href="https://www.chewy.com/dp/123456"');
     });
 
     it('draws no buy button for a link that is not a public web address', () => {

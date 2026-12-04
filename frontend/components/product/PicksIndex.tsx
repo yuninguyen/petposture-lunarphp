@@ -11,6 +11,7 @@ import {
     pickSolutions,
     paginatePicks,
     picksHref,
+    pickCardPrice,
     searchPicks,
     sortPicks,
     type PickSort,
@@ -37,7 +38,8 @@ const filterRowClass = 'flex items-start gap-3 sm:items-center';
 const statClass =
     'inline-flex items-center gap-2 rounded-full border border-[#f3ddc9] bg-[#fdf7f0] px-[15px] py-2 text-[13px] font-semibold text-[#2c3840]';
 
-const HOW_WE_CHOOSE = [
+// The third point depends on whether the list shows any price: "we don't list them" is only true when none is shown.
+const howWeChoose = (anyPriced: boolean) => [
     {
         icon: Search,
         title: '1 · Matched to a body shape first',
@@ -51,13 +53,15 @@ const HOW_WE_CHOOSE = [
     {
         icon: Check,
         title: '3 · Check the price at the store',
-        text: 'Prices change often, so we don’t list them. See the retailer for the current price.',
+        text: anyPriced
+            ? 'Where we show a price, it is the retailer’s price we checked, with the date next to it. Prices change, so check the store before you order.'
+            : 'Prices change often, so we don’t list them. See the retailer for the current price.',
     },
 ];
 
 // The list of PetPosture Picks, optionally narrowed to one breed. It is handed every Pick and works out the rest:
-// the breed chips, the count, and what the header may claim. There is no cart, stock or sale here; the retailer
-// price on a card is dated and goes away once that date is more than 30 days old.
+// the breed chips, the count, and what the header may claim. There is no cart, stock or sale here; a retailer price
+// on a card comes with its date, and only where the API sends one (see AffiliatePriceVisibility).
 export function PicksIndex({
     allPicks,
     breed,
@@ -65,7 +69,6 @@ export function PicksIndex({
     q = null,
     sort = 'featured',
     page = 1,
-    now,
 }: {
     allPicks: PickProduct[];
     breed: string | null;
@@ -73,12 +76,12 @@ export function PicksIndex({
     q?: string | null;
     sort?: PickSort;
     page?: number;
-    now: Date;
 }) {
     const breeds = pickBreeds(allPicks);
     const solutions = pickSolutions(allPicks);
     // A sort that is not offered (a price sort while no price is shown) is the default, so the menu and the list agree.
     const sorts = offeredPickSorts(allPicks);
+    const anyPriced = allPicks.some((product) => pickCardPrice(product.pick) !== null);
     const activeSort: PickSort = sorts.some((option) => option.value === sort) ? sort : 'featured';
     const picks = sortPicks(searchPicks(filterPicksBySolution(filterPicksByBreed(allPicks, breed), solution), q), activeSort);
     const paged = paginatePicks(picks, page);
@@ -196,7 +199,7 @@ export function PicksIndex({
                         <h2 className="sr-only">{breedName || solutionName ? 'Matching Picks' : 'All Picks'}</h2>
                         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                             {paged.items.map((product) => (
-                                <PickListCard key={product.slug} product={product} allBreedsCount={breeds.length} now={now} />
+                                <PickListCard key={product.slug} product={product} allBreedsCount={breeds.length} />
                             ))}
                         </div>
                         {paged.pages > 1 && <PicksPagination breed={breed} solution={solution} q={q} sort={sort} page={paged.page} pages={paged.pages} />}
@@ -239,7 +242,7 @@ export function PicksIndex({
                             <div className="mx-auto mt-3.5 h-[3px] w-11 rounded-sm bg-[#df8448]" aria-hidden="true" />
                         </div>
                         <div className="grid gap-[18px] md:grid-cols-3">
-                            {HOW_WE_CHOOSE.map(({ icon: Icon, title, text }) => (
+                            {howWeChoose(anyPriced).map(({ icon: Icon, title, text }) => (
                                 <div key={title} className="rounded-[14px] bg-white p-[22px] shadow-[0_4px_18px_rgba(44,56,64,0.06)]">
                                     <span className="mb-3 grid h-[42px] w-[42px] place-items-center rounded-full bg-[#fdf2ea]">
                                         <Icon size={20} strokeWidth={2} className="text-[#c9713a]" aria-hidden="true" />

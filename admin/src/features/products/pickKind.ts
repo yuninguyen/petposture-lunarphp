@@ -46,15 +46,15 @@ export function productFieldsFor(definitions: AttributeDefinition[], isPick: boo
   return definitions.map((definition) => (definition.handle === 'external_url' ? { ...definition, required: true } : definition));
 }
 
-/**
- * A variant's reference price was typed in by hand, so it is no longer entered: a Pick's variant form leaves it out (the
- * stored value is kept, see VariantEditModal). The retailer link of a variant still belongs to a Pick.
- */
+/** A variant's reference price, which is only typed in for a retailer that is not Amazon (see VariantEditModal). */
 export const VARIANT_PRICE_HANDLES = ['reference_price'];
 
-/** The variant fields to show: the retailer link of a variant only belongs to a Pick, and no variant price is typed in. */
-export function variantFieldsFor(definitions: AttributeDefinition[], isPick: boolean): AttributeDefinition[] {
+/**
+ * The variant fields to show: the retailer link of a variant only belongs to a Pick. A Pick's variant price is shown only
+ * when `showPrice` says the variant's store is not Amazon; otherwise it is left out (its stored value is kept, see VariantEditModal).
+ */
+export function variantFieldsFor(definitions: AttributeDefinition[], isPick: boolean, showPrice = false): AttributeDefinition[] {
   if (!isPick) return definitions.filter((definition) => !PICK_VARIANT_HANDLES.includes(definition.handle));
 
-  return definitions.filter((definition) => !VARIANT_PRICE_HANDLES.includes(definition.handle));
+  return definitions.filter((definition) => showPrice || !VARIANT_PRICE_HANDLES.includes(definition.handle));
 }

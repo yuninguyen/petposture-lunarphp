@@ -334,17 +334,14 @@ describe('PickDetails', () => {
         expect(furhaven(30, '2026-11-21', 29, '2026-11-21')).toContain('Lower price · Save $1.00');
     });
 
-    it('keeps both prices but drops the line when either check is more than 30 days old', () => {
+    it('marks the lower price from the prices the API sent, whatever their dates: the API decides what it sends', () => {
         today('2026-11-21');
 
         for (const html of [furhaven(64.99, '2026-10-01', 40.99, '2026-11-21'), furhaven(64.99, '2026-11-21', 40.99, '2026-10-01')]) {
             expect(html).toContain('>$64.99<');
             expect(html).toContain('>$40.99<');
-            expect(html).not.toContain('Lower price');
-            expect(html).not.toContain('FDF2EA');
+            expect(html).toContain('Lower price');
         }
-        // 30 days old is still recent
-        expect(furhaven(64.99, '2026-10-22', 40.99, '2026-11-21')).toContain('Lower price');
     });
 
     it('shows the PetSmart row and its button whether or not its price and date are entered, and no price without both', () => {

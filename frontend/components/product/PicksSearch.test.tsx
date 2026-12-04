@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { PICK_SORTS, type PickProduct } from '../../lib/pick';
 import { PicksIndex } from './PicksIndex';
 
-const NOW = new Date('2026-11-16T12:00:00Z');
 
 const pickProduct = (slug: string, name: string, breeds: string[]) =>
     ({
@@ -22,7 +21,7 @@ const many = Array.from({ length: 20 }, (_, index) =>
     pickProduct(`pick-${index + 1}`, index < 14 ? `Raised Bowl ${index + 1}` : `Harness ${index + 1}`, ['pug']),
 );
 const render = (props: Partial<React.ComponentProps<typeof PicksIndex>> = {}) =>
-    renderToStaticMarkup(<PicksIndex allPicks={many} breed={null} solution={null} now={NOW} {...props} />);
+    renderToStaticMarkup(<PicksIndex allPicks={many} breed={null} solution={null} {...props} />);
 const cards = (html: string) => new Set(html.match(/href="\/picks\/pick-\d+"/g)).size;
 
 describe('PicksIndex search and sort', () => {

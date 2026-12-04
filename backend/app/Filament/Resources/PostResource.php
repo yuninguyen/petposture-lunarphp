@@ -7,6 +7,7 @@ use App\Models\AffiliateNetwork;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\AiSeoGeneratorService;
+use App\Support\AffiliatePriceVisibility;
 use App\Support\ImageUploadResizer;
 use Awcodes\Curator\Components\Forms\CuratorPicker;
 use Filament\Forms;
@@ -254,12 +255,22 @@ class PostResource extends Resource
                             ->default(true)
                             ->helperText(__('Turn off if this retailer is out of stock — flags the post in the list.')),
 
-                        // A price, rating or check date is no longer typed in (see AffiliatePriceVisibility). Hidden fields carry a
-                        // stored value through a save exactly as it is; a hidden date picker would rewrite its format.
-                        Forms\Components\Hidden::make('price_display'),
+                        // The price and its check date are optional and only for a retailer that is not Amazon (see
+                        // AffiliatePriceVisibility). Where they are not entered the stored values are kept as they are.
+                        Forms\Components\TextInput::make('price_display')
+                            ->label(__('Price (optional)'))
+                            // A hidden field is not saved unless asked: this keeps a stored price through a save for Amazon.
+                            ->dehydratedWhenHidden()
+                            ->visible(fn (Get $get): bool => ! AffiliatePriceVisibility::isAmazon($get('retailer'), $get('affiliate_url'))),
 
-                        Forms\Components\Hidden::make('price_cents'),
+                        Forms\Components\TextInput::make('price_cents')
+                            ->label(__('Price in cents (optional)'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->dehydratedWhenHidden()
+                            ->visible(fn (Get $get): bool => ! AffiliatePriceVisibility::isAmazon($get('retailer'), $get('affiliate_url'))),
 
+                        // A rating is never entered (see AffiliatePriceVisibility): it is only sent back as stored.
                         Forms\Components\Hidden::make('rating'),
 
                         Forms\Components\TextInput::make('affiliate_url')
@@ -271,7 +282,11 @@ class PostResource extends Resource
 
                         Forms\Components\Hidden::make('metadata.source_url'),
 
-                        Forms\Components\Hidden::make('metadata.checked_at'),
+                        // A text field, not a date picker: a picker would rewrite a stored date into its own format on save.
+                        Forms\Components\TextInput::make('metadata.checked_at')
+                            ->label(__('Price checked at (optional, UTC like 2026-12-01T10:00:00Z)'))
+                            ->dehydratedWhenHidden()
+                            ->visible(fn (Get $get): bool => ! AffiliatePriceVisibility::isAmazon($get('retailer'), $get('affiliate_url'))),
 
                         Forms\Components\TagsInput::make('pros')
                             ->label(__('Pros')),

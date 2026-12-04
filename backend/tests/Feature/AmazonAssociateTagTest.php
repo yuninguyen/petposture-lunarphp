@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Lunar\FieldTypes\Text;
 use Lunar\Models\Currency;
@@ -26,15 +27,26 @@ class AmazonAssociateTagTest extends TestCase
 
     private const TAG = 'petposture-20';
 
+    /** The day every check in this file is made on: the fixtures' 2026-11-14 dates are then stale, 2026-12-03 and later fresh. */
+    private const TODAY = '2026-12-05 12:00:00';
+
     protected function setUp(): void
     {
         parent::setUp();
+        Carbon::setTestNow(self::TODAY);
         Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         Sanctum::actingAs($admin);
         AffiliateNetwork::query()->firstOrCreate(['slug' => 'amazon'], ['name' => 'Amazon', 'active' => true]);
         AffiliateNetwork::query()->firstOrCreate(['slug' => 'chewy'], ['name' => 'Chewy', 'active' => true]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
     }
 
     public static function invalidTags(): array
@@ -74,19 +86,19 @@ class AmazonAssociateTagTest extends TestCase
             ->assertJsonMissingPath('data.affiliate.amazon_associate_tag');
     }
 
-    public function test_a_comparison_item_of_any_retailer_shows_no_price_rating_check_date_or_source(): void
+    public function test_a_comparison_price_is_sent_with_its_date_only_for_a_retailer_that_is_not_amazon_and_a_rating_never(): void
     {
         Setting::set('amazon_associate_tag', self::TAG, 'string', 'general');
         $post = $this->comparison([
             [
                 'product_name' => 'Rabbitgoo harness', 'retailer' => 'amazon', 'price_display' => '39.99', 'price_cents' => 3999,
                 'rating' => 4.5, 'affiliate_url' => 'https://www.amazon.com/dp/B0EXAMPLE01?tag=someone-else-21&th=1',
-                'metadata' => ['source_url' => 'https://www.amazon.com/dp/B0EXAMPLE01', 'checked_at' => '2026-11-14T10:00:00Z'],
+                'metadata' => ['source_url' => 'https://www.amazon.com/dp/B0EXAMPLE01', 'checked_at' => '2026-12-04T10:00:00Z'],
             ],
             [
                 'product_name' => 'Necoichi bowl', 'retailer' => 'chewy', 'price_display' => '64.99', 'price_cents' => 6499,
                 'rating' => 4.0, 'affiliate_url' => 'https://www.chewy.com/dp/123',
-                'metadata' => ['source_url' => 'https://www.chewy.com/dp/123', 'checked_at' => '2026-11-14T10:00:00Z'],
+                'metadata' => ['source_url' => 'https://www.chewy.com/dp/123', 'checked_at' => '2026-12-04T10:00:00Z'],
             ],
         ]);
 
@@ -96,12 +108,38 @@ class AmazonAssociateTagTest extends TestCase
         $this->assertSame('https://www.amazon.com/dp/B0EXAMPLE01?th=1&tag=petposture-20', $items[0]['affiliate_url']);
         $this->assertSame('https://www.chewy.com/dp/123', $items[1]['affiliate_url']);
 
+        // Amazon: neither its price nor its date is sent, even with a fresh date
+        $this->assertNull($items[0]['price_display']);
+        $this->assertNull($items[0]['price_cents']);
+        $this->assertArrayNotHasKey('metadata', $items[0]);
+
+        // Another retailer with a fresh date: the price and the date it was checked are sent, never the page it came from
+        $this->assertSame('64.99', $items[1]['price_display']);
+        $this->assertSame(6499, $items[1]['price_cents']);
+        $this->assertSame(['checked_at' => '2026-12-04T10:00:00Z'], $items[1]['metadata']);
+
         foreach ($items as $item) {
-            $this->assertNull($item['price_display']);
-            $this->assertNull($item['price_cents']);
             $this->assertNull($item['rating']);
-            $this->assertArrayNotHasKey('metadata', $item);
             $this->assertArrayNotHasKey('redirect_url', $item);
+        }
+    }
+
+    public function test_a_comparison_price_of_any_retailer_is_hidden_without_a_date_or_with_a_stale_one(): void
+    {
+        $post = $this->comparison([
+            ['product_name' => 'No date', 'retailer' => 'chewy', 'price_display' => '10', 'price_cents' => 1000, 'affiliate_url' => 'https://www.chewy.com/dp/1'],
+            ['product_name' => 'Stale', 'retailer' => 'chewy', 'price_display' => '11', 'price_cents' => 1100, 'affiliate_url' => 'https://www.chewy.com/dp/2',
+                'metadata' => ['checked_at' => '2026-11-27T10:00:00Z']],
+            ['product_name' => 'Future', 'retailer' => 'chewy', 'price_display' => '12', 'price_cents' => 1200, 'affiliate_url' => 'https://www.chewy.com/dp/3',
+                'metadata' => ['checked_at' => '2026-12-07T10:00:00Z']],
+        ]);
+
+        $items = $this->getJson("/api/posts/{$post->slug}")->assertOk()->json('data.comparison.items');
+
+        foreach ($items as $item) {
+            $this->assertNull($item['price_display'], $item['product_name']);
+            $this->assertNull($item['price_cents'], $item['product_name']);
+            $this->assertArrayNotHasKey('metadata', $item);
         }
     }
 
@@ -185,13 +223,13 @@ class AmazonAssociateTagTest extends TestCase
         $this->assertStringNotContainsString('22.71', json_encode($pick));
     }
 
-    public function test_a_pick_on_another_store_sends_no_product_price_because_it_was_typed_in_by_hand(): void
+    public function test_a_pick_on_another_store_sends_no_product_price_while_its_checked_date_is_stale(): void
     {
         $this->pick();
 
         $pick = $this->getJson('/api/products?per_page=100')->assertOk()->json('data.0');
 
-        // The Lunar price of a Pick (22.71) is a manual entry like any other affiliate figure: it is not sent.
+        // The Lunar price of a Pick (22.71) is a manual entry like any other affiliate figure: with a stale date it is not sent.
         $this->assertNull($pick['price']);
         $this->assertNull($pick['comparePrice']);
         $this->assertNull($pick['variants'][0]['price']);
@@ -260,7 +298,7 @@ class AmazonAssociateTagTest extends TestCase
         $this->assertDatabaseCount('affiliate_clicks', 0);
     }
 
-    public function test_a_pick_on_another_store_sends_no_reference_price_and_gets_no_tag_but_keeps_our_review_average(): void
+    public function test_a_pick_on_another_store_with_a_stale_date_sends_no_reference_price_and_gets_no_tag_but_keeps_our_review_average(): void
     {
         Setting::set('amazon_associate_tag', self::TAG, 'string', 'general');
         $this->pick();
@@ -272,6 +310,18 @@ class AmazonAssociateTagTest extends TestCase
         $this->assertNull($pick['pick']['priceCheckedDate']);
         // Our own review average is not retailer data, so it stays.
         $this->assertSame(0.0, (float) $pick['rating']);
+    }
+
+    public function test_a_pick_on_another_store_with_a_fresh_date_sends_its_price_and_date_and_no_tag(): void
+    {
+        Setting::set('amazon_associate_tag', self::TAG, 'string', 'general');
+        $this->pick(['reference_price' => '49.96', 'price_checked_date' => '2026-12-03']);
+
+        $pick = $this->getJson('/api/products?per_page=100')->assertOk()->json('data.0.pick');
+
+        $this->assertSame('https://www.chewy.com/necoichi-raised-cat-bowl/dp/123456', $pick['url']);
+        $this->assertSame(49.96, $pick['referencePrice']);
+        $this->assertSame('2026-12-03', $pick['priceCheckedDate']);
     }
 
     public function test_an_amazon_store_of_a_pick_gets_the_tag_and_no_price_or_check_date(): void

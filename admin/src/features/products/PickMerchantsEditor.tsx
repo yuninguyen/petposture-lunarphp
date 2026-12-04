@@ -3,6 +3,7 @@ import { useFieldArray, useWatch, type Control, type UseFormRegister, type UseFo
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useMerchantOptions, type MerchantOption } from '@/features/affiliate-networks/api';
+import { isAmazonRetailer } from '@/features/affiliate-networks/isAmazonRetailer';
 import type { ProductFormValues } from './ProductSchema';
 
 export const MAX_OTHER_MERCHANTS = 10;
@@ -17,6 +18,54 @@ function Logo({ network }: { network: MerchantOption | null | undefined }) {
 
 function Message({ text }: { text?: unknown }) {
   return typeof text === 'string' && text !== '' ? <p className="mt-1 text-xs text-red-600">{text}</p> : null;
+}
+
+/**
+ * A store's price and the date it was checked, for a retailer that is not Amazon only: the storefront sends them with a
+ * fresh date (see AffiliatePriceVisibility), and both are optional. For Amazon they are kept registered but not shown, so a
+ * save sends back exactly what is stored. The price is text, so the browser never rewrites a stored value.
+ */
+function StorePriceFields({
+  register,
+  priceName,
+  dateName,
+  amazon,
+  priceError,
+  dateError,
+}: {
+  register: UseFormRegister<any>;
+  priceName: string;
+  dateName: string;
+  amazon: boolean;
+  priceError?: unknown;
+  dateError?: unknown;
+}) {
+  const { t } = useTranslation();
+
+  if (amazon) {
+    return (
+      <>
+        <input type="hidden" {...register(priceName)} />
+        <input type="hidden" {...register(dateName)} />
+      </>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium text-slate-700">{t('products.merchants.price')}</span>
+        <input {...register(priceName)} inputMode="decimal" placeholder="49.96" className={field} />
+        <Message text={priceError} />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium text-slate-700">{t('products.merchants.checked')}</span>
+        <input {...register(dateName)} type="date" className={field} />
+        <Message text={dateError} />
+      </label>
+      <p className="text-xs text-slate-500 sm:col-span-2">{t('products.merchants.price_help')}</p>
+    </div>
+  );
 }
 
 // The stores a Pick is sold at, as one list. The first row is the main store (its values are the product's own
@@ -60,9 +109,14 @@ export function PickMerchantsEditor({ control, register, setValue, errors }: { c
           <input {...register('attributes.external_url')} type="url" placeholder="https://" className={field} />
           <Message text={errors?.attributes?.external_url?.message} />
         </label>
-        {/* Prices are no longer typed in here. The stored ones stay registered, so a save sends back exactly what is stored. */}
-        <input type="hidden" {...register('attributes.reference_price')} />
-        <input type="hidden" {...register('attributes.price_checked_date')} />
+        <StorePriceFields
+          register={register}
+          priceName="attributes.reference_price"
+          dateName="attributes.price_checked_date"
+          amazon={isAmazonRetailer(primarySlug, String(attributes.external_url ?? ''))}
+          priceError={errors?.attributes?.reference_price?.message}
+          dateError={errors?.attributes?.price_checked_date?.message}
+        />
       </div>
 
       {fields.map((item, index) => {
@@ -101,9 +155,14 @@ export function PickMerchantsEditor({ control, register, setValue, errors }: { c
               <input {...register(`merchants.${index}.url`)} type="url" placeholder="https://" className={field} />
               <Message text={rowErrors?.url?.message} />
             </label>
-            {/* Stored prices stay registered (not edited here), so a save sends back exactly what is stored. */}
-            <input type="hidden" {...register(`merchants.${index}.price`)} />
-            <input type="hidden" {...register(`merchants.${index}.price_checked_date`)} />
+            <StorePriceFields
+              register={register}
+              priceName={`merchants.${index}.price`}
+              dateName={`merchants.${index}.price_checked_date`}
+              amazon={isAmazonRetailer(network?.slug, row?.url)}
+              priceError={rowErrors?.price?.message}
+              dateError={rowErrors?.price_checked_date?.message}
+            />
           </div>
         );
       })}

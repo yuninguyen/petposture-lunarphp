@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { ShieldAlert, Star } from 'lucide-react';
 import AffiliateBuyLink from '@/components/AffiliateBuyLink';
 import { isPublicRetailerLink } from '@/lib/affiliate-click';
+import { formatPickDate } from '@/lib/pick';
 
 export type ComparisonItem = {
     id?: string;
@@ -14,6 +15,8 @@ export type ComparisonItem = {
     /** Null for every item while the API sends no price (its AffiliatePriceVisibility decides): the card then has no price. */
     price_display?: string | null;
     price_cents?: number | null;
+    /** Sent only with a price: checked_at is the date the price was checked (UTC, "2026-12-04T10:00:00Z"). */
+    metadata?: { checked_at?: string | null } | null;
     rating?: number | null;
     highlight?: string | null;
     pros?: string[];
@@ -118,7 +121,12 @@ function ComparisonCard({ item, postId, index }: { item: ComparisonItem; postId?
                 </div>
             ) : null}
 
-            {item.price_display ? <div className="mb-3 text-[20px] font-bold text-primary">{formatPrice(item.price_display)}</div> : null}
+            {item.price_display && item.metadata?.checked_at ? (
+                <div className="mb-3">
+                    <div className="text-[20px] font-bold text-primary">{formatPrice(item.price_display)}</div>
+                    <div className="text-xs text-zinc-500">Checked {formatPickDate(item.metadata.checked_at.slice(0, 10))}</div>
+                </div>
+            ) : null}
 
             {(item.pros?.length || item.cons?.length) ? (
                 <ul className="mb-4 space-y-1 text-[12.5px] text-zinc-500">

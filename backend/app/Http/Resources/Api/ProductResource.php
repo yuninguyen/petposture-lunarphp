@@ -56,9 +56,9 @@ class ProductResource extends JsonResource
             // Brand
             'brand' => $this->brand?->name,
 
-            // Pricing. A Pick's price was typed in by hand, so it is only sent where AffiliatePriceVisibility allows it.
-            'price' => $this->visitorAmount($this->minorToDecimal($price?->getRawOriginal('price')), $this->firstRetailerSlug(), $this->pickUrl()),
-            'comparePrice' => $this->visitorAmount($this->minorToDecimal($price?->getRawOriginal('compare_price')), $this->firstRetailerSlug(), $this->pickUrl()),
+            // Pricing. A Pick's price is only sent inside `pick`, with the date it was checked: these fields have no date.
+            'price' => $this->shopAmount($this->minorToDecimal($price?->getRawOriginal('price'))),
+            'comparePrice' => $this->shopAmount($this->minorToDecimal($price?->getRawOriginal('compare_price'))),
 
             // Category
             'category' => $firstCollection?->translateAttribute('name') ?? 'Shop',
@@ -225,18 +225,42 @@ class ProductResource extends JsonResource
         return trim((string) $this->translateAttribute('affiliate_network_slug'));
     }
 
-    /**
-     * A figure typed in by hand for this product (a price, a compare price or a Pick's reference price), as a visitor
-     * may see it. A shop product's figure is always sent. A Pick's is sent only where AffiliatePriceVisibility allows it
-     * for the store it belongs to.
-     */
-    private function visitorAmount(?float $amount, string $retailerSlug, ?string $url): ?float
+    private function isPick(): bool
     {
-        if (PickKind::of($this->resource) !== PickKind::PICK) {
+        return PickKind::of($this->resource) === PickKind::PICK;
+    }
+
+    /**
+     * A price typed in by hand for this product (its price, or a Pick's reference price), as a visitor may see it. A shop
+     * product's price is always sent. A Pick's is sent only where AffiliatePriceVisibility allows it for the store it
+     * belongs to and the date it was checked.
+     */
+    private function visitorAmount(?float $amount, ?string $retailerSlug, ?string $url, ?string $checkedDate): ?float
+    {
+        if (! $this->isPick()) {
             return $amount;
         }
 
-        return AffiliatePriceVisibility::shownToVisitors($retailerSlug, $url) ? $amount : null;
+        return AffiliatePriceVisibility::shownToVisitors($retailerSlug, $url, $checkedDate) ? $amount : null;
+    }
+
+    /** A price or compare price of a shop product. Null for a Pick (see `pick` for the price a visitor may see). */
+    private function shopAmount(?float $amount): ?float
+    {
+        return $this->isPick() ? null : $amount;
+    }
+
+    /**
+     * [retailer slug, link] that a variant's price is judged by: its own link when it has one (then by that link alone),
+     * otherwise the Pick's retailer and link.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function variantDestination(mixed $variant): array
+    {
+        $ownUrl = RetailerUrl::web($variant->translateAttribute('external_url'));
+
+        return $ownUrl === null ? [$this->firstRetailerSlug(), $this->pickUrl()] : [null, $ownUrl];
     }
 
     /**
@@ -255,7 +279,9 @@ class ProductResource extends JsonResource
         $retailer = $this->firstRetailerSlug();
         $network = $retailer !== '' ? AffiliateNetwork::where('slug', $retailer)->first() : null;
         $checkedDate = $this->resolveCheckedDate();
-        $price = $checkedDate === null ? null : $this->resolveReferencePrice();
+        $price = $this->resolveReferencePrice($checkedDate);
+        $pickVariants = $this->resolvePickVariants($checkedDate, $variants);
+        $anyPrice = $price !== null || collect($pickVariants)->contains(fn (array $variant): bool => $variant['referencePrice'] !== null);
 
         return [
             'retailer' => $retailer !== '' ? $retailer : null,
@@ -264,8 +290,8 @@ class ProductResource extends JsonResource
             'url' => $this->visitorUrl($url),
             'merchants' => $this->resolveMerchants(),
             'referencePrice' => $price,
-            'variants' => $this->resolvePickVariants($checkedDate, $variants),
-            'priceCheckedDate' => $price === null ? null : $checkedDate,
+            'variants' => $pickVariants,
+            'priceCheckedDate' => $anyPrice ? $checkedDate : null,
             'bestForBreeds' => $this->resolveTagList('best_for_breeds'),
             'bestForNotes' => $this->resolveLines('best_for_note'),
             'ourTake' => $this->resolveText('our_take'),
@@ -289,7 +315,7 @@ class ProductResource extends JsonResource
             $entered = $merchant->price_checked_date !== null && $merchant->price !== null
                 ? round((float) $merchant->price, 2)
                 : null;
-            $price = $this->visitorAmount($entered, $merchant->network->slug, $url);
+            $price = $this->visitorAmount($entered, $merchant->network->slug, $url, $merchant->price_checked_date?->format('Y-m-d'));
 
             return [
                 'id' => $merchant->id,
@@ -347,12 +373,13 @@ class ProductResource extends JsonResource
         return $date && $date->format('Y-m-d') === $raw ? $raw : null;
     }
 
-    private function resolveReferencePrice(): ?float
+    private function resolveReferencePrice(?string $checkedDate): ?float
     {
         return $this->visitorAmount(
             $this->numericPrice($this->translateAttribute('reference_price')),
             $this->firstRetailerSlug(),
             $this->pickUrl(),
+            $checkedDate,
         );
     }
 
@@ -381,11 +408,8 @@ class ProductResource extends JsonResource
             return [];
         }
 
-        $productUrl = $this->pickUrl();
-
-        return $variants->map(function ($variant) use ($checkedDate, $productUrl): array {
-            $ownUrl = RetailerUrl::web($variant->translateAttribute('external_url'));
-            $destination = $ownUrl ?? $productUrl;
+        return $variants->map(function ($variant) use ($checkedDate): array {
+            [$retailer, $destination] = $this->variantDestination($variant);
 
             $options = $variant->values->map(fn ($value): array => [
                 'name' => $value->relationLoaded('option') ? $value->option->translate('name') : null,
@@ -400,8 +424,9 @@ class ProductResource extends JsonResource
                     ? null
                     : $this->visitorAmount(
                         $this->numericPrice($variant->translateAttribute('reference_price')) ?? $this->numericPrice($this->translateAttribute('reference_price')),
-                        $this->firstRetailerSlug(),
+                        $retailer,
                         $destination,
+                        $checkedDate,
                     ),
                 'url' => $this->visitorUrl($destination),
             ];
@@ -526,8 +551,8 @@ class ProductResource extends JsonResource
             'id' => (int) $v->id,
             'sku' => $v->sku,
             'name' => $v->translateAttribute('name'),
-            'price' => $this->visitorAmount($this->minorToDecimal($variantPrice?->getRawOriginal('price')), $this->firstRetailerSlug(), $variantUrl),
-            'comparePrice' => $this->visitorAmount($this->minorToDecimal($variantPrice?->getRawOriginal('compare_price')), $this->firstRetailerSlug(), $variantUrl),
+            'price' => $this->shopAmount($this->minorToDecimal($variantPrice?->getRawOriginal('price'))),
+            'comparePrice' => $this->shopAmount($this->minorToDecimal($variantPrice?->getRawOriginal('compare_price'))),
             'stock' => $inventory['stock'],
             'available' => $inventory['available'],
             'lowStockWarning' => $inventory['lowStockWarning'],

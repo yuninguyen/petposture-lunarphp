@@ -69,7 +69,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     return (
         <main className="min-h-screen bg-white font-hanken">
             <Header />
-            <PicksIndex allPicks={all} breed={breed} solution={solution} q={q} sort={sort} page={page} now={new Date()} />
+            <PicksIndex allPicks={all} breed={breed} solution={solution} q={q} sort={sort} page={page} />
             <Footer />
         </main>
     );

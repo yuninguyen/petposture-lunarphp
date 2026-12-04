@@ -77,6 +77,11 @@ describe('variantFieldsFor', () => {
     expect(handles(variantFieldsFor(all, false))).toEqual(['variant_note']);
   });
 
+  it('shows a Pick variant price only when its store is not Amazon, and keeps the retailer link either way', () => {
+    expect(handles(variantFieldsFor(all, true, true))).toEqual(['variant_note', 'external_url', 'reference_price']);
+    expect(handles(variantFieldsFor(all, true, false))).toEqual(['variant_note', 'external_url']);
+  });
+
   it('keeps the retailer link of a variant on a Pick, but no longer shows its reference price (typed in by hand)', () => {
     expect(handles(variantFieldsFor(all, true))).toEqual(['variant_note', 'external_url']);
   });

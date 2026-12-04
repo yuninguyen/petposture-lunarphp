@@ -123,12 +123,11 @@ function PriceRow({ row, save }: { row: PickPriceRow; save?: string }) {
     );
 }
 
-// `today` (YYYY-MM-DD, UTC) comes from the server so the page and its hydration agree on which prices are recent.
-export function PickBuyBox({ pick, slug, today }: { pick: ProductPick; slug: string; today?: string }) {
+export function PickBuyBox({ pick, slug }: { pick: ProductPick; slug: string }) {
     const { variants, selected, select } = usePickVariant();
     const hasVariantChoice = variants.length > 1;
     const rows = pickPriceRows(pick, selected, hasVariantChoice, slug);
-    const lower = pickLowerPrice(rows, new Date(`${today ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`));
+    const lower = pickLowerPrice(rows);
     const variantLine = hasVariantChoice ? null : pickVariantLine(pick);
     const label = selectorLabel(variants);
 

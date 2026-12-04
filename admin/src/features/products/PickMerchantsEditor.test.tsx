@@ -53,17 +53,22 @@ afterEach(() => {
 });
 
 describe('PickMerchantsEditor', () => {
-  it('shows the main store with its merchant chosen from the list and its link, and keeps its stored price and date unshown', () => {
+  it('shows the main store with its merchant chosen from the list, its link, and its price and checked date', () => {
     mount();
 
     const select = main().querySelector('select')!;
     expect(select.value).toBe('chewy');
     expect(optionLabels(select)).toEqual(['products.merchants.choose', 'Chewy', 'PetSmart', 'Amazon']);
     expect((main().querySelector('input[type="url"]') as HTMLInputElement).value).toBe('https://www.chewy.com/x');
-    // No price or date is typed in here any more...
+    expect((main().querySelector('input[inputmode="decimal"]') as HTMLInputElement).value).toBe('49.96');
+    expect((main().querySelector('input[type="date"]') as HTMLInputElement).value).toBe('2026-11-14');
+  });
+
+  it('keeps the main store price and date unshown for Amazon, and still in the form so a save does not change them', () => {
+    mount({ slug: 'amazon' });
+
     expect(main().querySelector('input[type="date"]')).toBeNull();
     expect(main().querySelector('input[inputmode="decimal"]')).toBeNull();
-    // ...but the stored ones stay in the form, so a save sends them back unchanged.
     expect(values().attributes).toMatchObject({ reference_price: '49.96', price_checked_date: '2026-11-14' });
   });
 
@@ -92,7 +97,18 @@ describe('PickMerchantsEditor', () => {
     expect(optionLabels(select)).toContain('products.merchants.unknown {"slug":"not-a-network"}');
   });
 
-  it('adds a store to the list, and its merchant and link are saved as typed, with no price or date', () => {
+  it('shows no price or date field for a store on Amazon', () => {
+    mount();
+    act(() => button('products.merchants.add').click());
+    const [store] = extras();
+    choose(store.querySelector('select')!, '5');
+    type(store.querySelector('input[type="url"]')!, 'https://www.amazon.com/dp/B0EXAMPLE01');
+
+    expect(store.querySelector('input[type="date"]')).toBeNull();
+    expect(store.querySelector('input[inputmode="decimal"]')).toBeNull();
+  });
+
+  it('adds a store to the list, and its merchant and link are saved as typed, with its price and date empty until typed', () => {
     mount();
     expect(extras()).toHaveLength(0);
 
@@ -102,8 +118,8 @@ describe('PickMerchantsEditor', () => {
     const [store] = extras();
     choose(store.querySelector('select')!, '4');
     type(store.querySelector('input[type="url"]')!, 'https://www.petsmart.com/dog/x.html');
-    expect(store.querySelector('input[type="date"]')).toBeNull();
-    expect(store.querySelector('input[inputmode="decimal"]')).toBeNull();
+    expect((store.querySelector('input[type="date"]') as HTMLInputElement).value).toBe('');
+    expect((store.querySelector('input[inputmode="decimal"]') as HTMLInputElement).value).toBe('');
 
     expect(values().merchants).toEqual([{ id: null, affiliate_network_id: 4, url: 'https://www.petsmart.com/dog/x.html', price: '', price_checked_date: '' }]);
   });

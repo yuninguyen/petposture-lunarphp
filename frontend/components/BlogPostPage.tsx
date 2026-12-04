@@ -63,7 +63,6 @@ interface BlogPostPageProps {
     recentPosts: BlogPost[];
     /** The Picks the guide mentions (shown above the comments), and the moment the page was made, for the price dates. */
     picks?: Product[];
-    picksCheckedAt?: string;
 }
 
 type Comment = {
@@ -73,7 +72,7 @@ type Comment = {
     created_at: string;
 };
 
-export default function BlogPostPage({ post, recentPosts, picks = [], picksCheckedAt }: BlogPostPageProps) {
+export default function BlogPostPage({ post, recentPosts, picks = [] }: BlogPostPageProps) {
     const { social } = useSettings();
     const [isCommenting, setIsCommenting] = React.useState(false);
     const shareUrl = `${SITE_URL}/blog/${post.slug}`;
@@ -312,7 +311,7 @@ export default function BlogPostPage({ post, recentPosts, picks = [], picksCheck
                             </aside>
                         )}
 
-                        <MentionedPicks picks={picks} postTitle={post.title} now={picksCheckedAt ?? new Date().toISOString()} />
+                        <MentionedPicks picks={picks} postTitle={post.title} />
 
                         {/* Comments Section */}
                         <div id="comments" className="mt-24 space-y-16">

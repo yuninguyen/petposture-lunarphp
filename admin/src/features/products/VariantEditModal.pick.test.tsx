@@ -15,9 +15,9 @@ const variant = (attributes: unknown[]) => ({
   base_price: '22.71', formatted_price: '$22.71', has_order_history: false, option_values: [], attributes,
 }) as ProductVariant;
 
-async function save(value: ProductVariant, isPick: boolean) {
+async function save(value: ProductVariant, isPick: boolean, productRetailer: { slug: string; url: string } | null = null) {
   const onSave = vi.fn().mockResolvedValue(undefined);
-  render(<VariantEditModal inline variant={value} taxClasses={[{ id: 2, name: 'Default' }]} isSaving={false} onClose={vi.fn()} onSave={onSave} isPick={isPick} />);
+  render(<VariantEditModal inline variant={value} taxClasses={[{ id: 2, name: 'Default' }]} isSaving={false} onClose={vi.fn()} onSave={onSave} isPick={isPick} productRetailer={productRetailer} />);
   const priceField = document.querySelector('[name="base_price"]');
   fireEvent.click([...document.querySelectorAll('button')].find((button) => button.textContent === 'common.save')!);
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -28,13 +28,29 @@ async function save(value: ProductVariant, isPick: boolean) {
 describe('VariantEditModal price entry', () => {
   afterEach(() => cleanup());
 
-  it('shows no price field on a Pick and saves the stored price and reference price back unchanged', async () => {
-    const { priceField, payload } = await save(variant([attribute('external_url', 'https://www.chewy.com/a'), attribute('reference_price', '49.95')]), true);
+  it('shows the reference price of a Pick variant whose own link is not Amazon, and saves it as it is', async () => {
+    const { payload } = await save(variant([attribute('external_url', 'https://www.chewy.com/a'), attribute('reference_price', '49.95')]), true);
 
-    expect(priceField).toBeNull();
-    expect(document.querySelector('[name="attributes.reference_price"]')).toBeNull();
+    expect(document.querySelector('[name="attributes.reference_price"]')).not.toBeNull();
     expect(payload.base_price).toBe('22.71');
     expect(payload.attributes).toEqual({ external_url: 'https://www.chewy.com/a', reference_price: '49.95' });
+  });
+
+  it('shows no reference price for a Pick variant whose own link is Amazon, but still saves the stored one', async () => {
+    const { payload } = await save(variant([attribute('external_url', 'https://www.amazon.com/dp/B0EXAMPLE01'), attribute('reference_price', '49.95')]), true);
+
+    expect(document.querySelector('[name="attributes.reference_price"]')).toBeNull();
+    expect(payload.attributes).toEqual({ external_url: 'https://www.amazon.com/dp/B0EXAMPLE01', reference_price: '49.95' });
+  });
+
+  it('judges a variant without a link of its own by the Pick store: no price for Amazon, a price for another store', async () => {
+    await save(variant([attribute('reference_price', '49.95')]), true, { slug: 'amazon', url: 'https://www.amazon.com/dp/B0EXAMPLE01' });
+    expect(document.querySelector('[name="attributes.reference_price"]')).toBeNull();
+    cleanup();
+
+    const { payload } = await save(variant([attribute('reference_price', '49.95')]), true, { slug: 'chewy', url: 'https://www.chewy.com/a' });
+    expect(document.querySelector('[name="attributes.reference_price"]')).not.toBeNull();
+    expect(payload.attributes).toEqual({ reference_price: '49.95' });
   });
 
   it('adds no reference price to a Pick whose product type has no such field, which the server would refuse', async () => {

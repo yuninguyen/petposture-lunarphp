@@ -6,11 +6,12 @@ import type { Product } from '@/types/shop';
 // "Products mentioned in this guide": the Picks an article links, at the end of the article above the comments. A compact
 // version of the /picks card (photo, solution tag, brand, name, the retailer price with the date it was checked) that
 // opens the Pick's own page. Left out entirely when the article links no Pick.
-export function MentionedPicks({ picks, postTitle, now }: { picks: Product[]; postTitle: string; now: string }) {
+export function MentionedPicks({ picks, postTitle }: { picks: Product[]; postTitle: string }) {
     const items = pickProducts(picks);
     if (items.length === 0) return null;
 
-    const today = new Date(now);
+    // The copy names the prices only when one is shown: "we don't list them" is false once any price is on the page.
+    const anyPriced = items.some((product) => pickCardPrice(product.pick) !== null);
 
     return (
         <section aria-labelledby="mentioned-picks-title" className="mt-16">
@@ -19,12 +20,14 @@ export function MentionedPicks({ picks, postTitle, now }: { picks: Product[]; po
                 Products mentioned in this guide
             </h2>
             <p className="mt-1 text-[14px] leading-6 text-[#4b5563]">
-                Prices change often, so we don’t list them. See the retailer for the current price.
+                {anyPriced
+                    ? 'Where we show a price, it is the retailer’s price we checked, with the date next to it. Prices change, so check the store before you order.'
+                    : 'Prices change often, so we don’t list them. See the retailer for the current price.'}
             </p>
 
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                 {items.map((product) => {
-                    const price = pickCardPrice(product.pick, today);
+                    const price = pickCardPrice(product.pick);
                     const retailer = pickRetailerName(product.pick);
                     const solution = product.solutionTags?.[0] ? humanizeSlug(product.solutionTags[0]) : null;
 
