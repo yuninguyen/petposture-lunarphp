@@ -21,13 +21,14 @@ type PickProduct = Product & { pick: ProductPick };
 type Lookup = { product: PickProduct | null; redirectSlug: string | null; mentionedIn: MentionedPost[] };
 
 // A product that is not a Pick has no page here: it would have to be sold, and PetPosture does not sell.
+// No Next data cache: Next only caches 200s, so a hidden Pick would keep being served from cache.
 async function fetchPick(slug: string, previewQuery?: string): Promise<Lookup> {
     try {
         const url = `${getApiBaseUrl()}/api/products/${encodeURIComponent(slug)}${previewQuery ? `?${previewQuery}` : ''}`;
-        const response = await fetch(url, {
-            cache: previewQuery ? 'no-store' : undefined,
-            next: previewQuery ? undefined : { revalidate: 60 },
-        });
+        const response = await fetch(url, { cache: 'no-store' });
+        if (response.status >= 500 || response.status === 429) {
+            throw new Error(`Pick API answered HTTP ${response.status}`);
+        }
         if (!response.ok) return { product: null, redirectSlug: null, mentionedIn: [] };
 
         const payload = await response.json();
@@ -41,8 +42,9 @@ async function fetchPick(slug: string, previewQuery?: string): Promise<Lookup> {
             redirectSlug: redirectPath ? (redirectPath.split('/').filter(Boolean).pop() ?? null) : null,
         };
     } catch (error) {
+        // Rethrown, not answered as "not found": a live Pick must not 404 because of a temporary failure.
         console.error('Failed to fetch pick:', error);
-        return { product: null, redirectSlug: null, mentionedIn: [] };
+        throw error;
     }
 }
 
