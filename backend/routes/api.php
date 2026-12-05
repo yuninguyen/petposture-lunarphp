@@ -250,6 +250,8 @@ Route::prefix('/admin')
         Route::post('/products/import', [AdminProductImportController::class, 'store'])->middleware('throttle:10,1');
         Route::post('/products/bulk-delete', [AdminProductController::class, 'bulkDestroy']);
         Route::post('/products/bulk-status', [AdminProductController::class, 'bulkStatus']);
+        Route::get('/products/price-checks', [AdminProductController::class, 'priceChecks']);
+        Route::post('/products/price-checks', [AdminProductController::class, 'markPriceChecked']);
         Route::get('/products/{product}', [AdminProductController::class, 'show']);
         Route::get('/products/{product}/preview-url', [AdminProductController::class, 'previewUrl']);
         Route::put('/products/{product}', [AdminProductController::class, 'update']);
