@@ -8,7 +8,7 @@ import { PickDetails } from '@/components/product/PickDetails';
 import { getApiBaseUrl } from '@/lib/api';
 import { firstMetaDescription } from '@/lib/meta-description';
 import { pageTitle } from '@/lib/page-title';
-import { PICKS_PATH, pickSeoTitle, relatedPicks } from '@/lib/pick';
+import { PICKS_PATH, RELATED_PICK_COUNT, pickSeoTitle, relatedPicks } from '@/lib/pick';
 import { buildPickBreadcrumbJsonLd, buildPickJsonLd, serializeJsonLd } from '@/lib/pick-json-ld';
 import { buildPreviewQuery } from '@/lib/preview-query';
 import { SITE_URL } from '@/lib/site';
@@ -57,7 +57,7 @@ async function fetchRelatedPicks(current: PickProduct): Promise<Product[]> {
         const payload = await response.json();
         const products: Product[] = Array.isArray(payload?.data) ? payload.data : [];
 
-        return relatedPicks(products, current.id, current.pick.bestForBreeds);
+        return relatedPicks(products, current.id, current.pick.bestForBreeds, RELATED_PICK_COUNT, current.solutionTags ?? []);
     } catch (error) {
         console.error('Failed to fetch related picks:', error);
         return [];

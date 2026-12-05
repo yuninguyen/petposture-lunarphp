@@ -58,6 +58,10 @@ const related = (slug: string, name: string): Product => ({
 const render = (p = product(), others: Product[] = []) =>
     renderToStaticMarkup(<PickDetails product={p} related={others} />).replaceAll('<span class="max-[560px]:hidden">Lower price · </span>', 'Lower price · ');
 
+// The buy box is the part of the page before the second set of buy buttons after the editorial content (those start
+// with this container), so the links counted below are the box's own.
+const buyBox = (html: string) => html.split('<div class="flex flex-wrap justify-center gap-3">')[0];
+
 describe('PickDetails', () => {
     it('has no cart, stock, shipping, returns or payment text, even when the variant stock is 0', () => {
         const html = render().toLowerCase();
@@ -76,9 +80,9 @@ describe('PickDetails', () => {
         expect(html).not.toMatch(/href="\/(shop|cart|checkout)/);
     });
 
-    it('has exactly one primary button, opening the tracked link in a new tab with the affiliate rel', () => {
+    it('has exactly one primary button in the buy box, opening the tracked link in a new tab with the affiliate rel', () => {
         const html = render();
-        const anchors = html.match(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/g) ?? [];
+        const anchors = buyBox(html).match(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/g) ?? [];
 
         expect(anchors).toHaveLength(1);
         expect(anchors[0]).toContain(`href="${GO_URL}"`);
@@ -126,7 +130,7 @@ describe('PickDetails', () => {
         expect(html.match(/role="row"/g)).toHaveLength(2);
         expect(html).toContain('>$39.99<');
         expect(html).toContain('21 Nov 2026');
-        // the same short "Buy" as every store (a longer word would not fit the 104px column); the link is the plain
+        // a single store with a price gets the "Buy" label; the link is the plain
         // the first store's own link, never the second-retailer one
         expect(anchors(html)).toHaveLength(1);
         expect(button).toContain('aria-label="Buy on Amazon"');
@@ -232,7 +236,7 @@ describe('PickDetails', () => {
     // A second store only has a row once its price and the date it was checked are both entered.
     const PETSMART = { id: 7, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/necoichi-bowl?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' };
     const priced = (price: number | null, priceCheckedDate: string | null) => ({ ...PETSMART, price, priceCheckedDate });
-    const anchors = (html: string) => [...html.matchAll(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
+    const anchors = (html: string) => [...buyBox(html).matchAll(/<a [^>]*rel="sponsored nofollow noopener"[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
 
     // The table says "recent" from today's date, so the date is fixed here (the page passes the real one).
     const today = (iso: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${iso}T12:00:00Z`) });
@@ -579,7 +583,7 @@ describe('PickDetails', () => {
 
     it('keeps the hero to the photo, the title and the buy box, and runs the rest full width in the written order', () => {
         const html = render();
-        const order = ['Our take', 'Best for', 'Product details', 'Quick Specs', 'The practical difference', 'Honest Pros', 'More PetPosture Picks'].map((text) => html.indexOf(text));
+        const order = ['Our take', 'Best for', 'Product details', 'Quick Specs', 'Why this one', 'Honest Pros', 'More PetPosture Picks'].map((text) => html.indexOf(text));
 
         expect(order.every((position) => position > -1)).toBe(true);
         expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -675,7 +679,7 @@ describe('PickDetails', () => {
 
     it('shows the problem and the approach as two cards, each only when entered', () => {
         const both = render();
-        expect(both).toContain('The practical difference');
+        expect(both).toContain('Why this one');
         expect(both).toContain('The Problem');
         expect(both).toContain('A flat bowl makes a flat-faced dog bend its neck.');
         expect(both).toContain('The PetPosture Approach');
@@ -684,7 +688,7 @@ describe('PickDetails', () => {
         expect(onlyProblem).toContain('The Problem');
         expect(onlyProblem).not.toContain('The PetPosture Approach');
 
-        expect(render(product(pickData({ problem: null, approach: null })))).not.toContain('The practical difference');
+        expect(render(product(pickData({ problem: null, approach: null })))).not.toContain('Why this one');
     });
 
     it('lists the pros under "What we like" and the cons under "What to know first"', () => {
@@ -792,10 +796,10 @@ describe('PickDetails', () => {
         expect(accordion(noSpecs, 'Quick Specs')).toBeUndefined();
     });
 
-    it('centers the titles of The practical difference and Honest Pros & Cons, the same way as More PetPosture Picks', () => {
+    it('centers the titles of Why this one and Honest Pros & Cons, the same way as More PetPosture Picks', () => {
         const html = render();
 
-        for (const text of ['The practical difference', 'Honest Pros &amp; Cons', 'More PetPosture Picks']) {
+        for (const text of ['Why this one', 'Honest Pros &amp; Cons', 'More PetPosture Picks']) {
             const match = html.match(new RegExp(`<div class="([^"]*)"><h2[^>]*>${text}</h2><div class="([^"]*)"></div></div>`));
 
             expect(match, text).not.toBeNull();
@@ -932,5 +936,49 @@ describe('PickDetails', () => {
         const html = render(product(pickData({ bestForBreeds: [] }))).toLowerCase();
 
         expect(html).not.toContain('more petposture picks');
+    });
+});
+
+describe('the second buy button after the editorial content', () => {
+    const END = '<div class="flex flex-wrap justify-center gap-3">';
+    // up to the end of the section that holds the editorial content, so the header and footer links are not counted
+    const endPart = (html: string) => html.slice(html.indexOf(END), html.indexOf('</section>', html.indexOf(END)));
+
+    it('sits after Honest Pros & Cons and before More PetPosture Picks, with the same link as the buy box', () => {
+        const html = render(product(pickData()), [related('slo-bowl', 'Slo Bowl')]);
+
+        expect(html.indexOf('Honest Pros')).toBeLessThan(html.indexOf(END));
+        expect(html.indexOf(END)).toBeLessThan(html.indexOf('More PetPosture Picks'));
+        const link = endPart(html).match(/<a [^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+        expect(link).toContain(`href="${GO_URL}"`);
+        expect(link).toContain('target="_blank"');
+        expect(link).toContain('rel="sponsored nofollow noopener"');
+        expect(link).toContain('aria-label="Buy on Chewy"');
+        expect(link).toContain('>Buy on Chewy<');
+    });
+
+    it('shows the affiliate disclosure under its buttons, and no prices', () => {
+        const html = render(product(pickData({ ourTake: null, pros: ['Raised design'], cons: [] })));
+        const end = endPart(html);
+
+        expect(end).toContain('PetPosture may earn a commission if you buy through this link, at no extra cost to you.');
+        expect(end).not.toContain('$');
+        expect(end).not.toContain('Checked');
+    });
+
+    it('uses the plural disclosure and one button per store when a second store has a link', () => {
+        const merchants = [{ id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: `${GO_URL}?merchant=1`, price: 40.99, priceCheckedDate: '2026-11-21' }];
+        const end = endPart(render(product(pickData({ merchants }))));
+
+        expect(end.match(/<a /g)).toHaveLength(2);
+        expect(end).toContain('aria-label="Buy on PetSmart"');
+        expect(end).toContain('PetPosture may earn a commission if you buy through these links, at no extra cost to you.');
+    });
+
+    it('is left out when no store has a link', () => {
+        const html = render(product(pickData({ url: null })));
+
+        expect(html).not.toContain(END);
+        expect(html).not.toContain('sponsored nofollow noopener');
     });
 });
