@@ -15,6 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
         title: page?.meta_title || page?.title || 'Return & Refund Policy',
         description: page?.meta_description || "Learn about PetPosture's 30-day return policy and 25% restocking fee for carefully selected pet products.",
         alternates: { canonical: `/${SLUG}` },
+        // SHOP-HIDDEN: the shop is hidden, so keep these out of the index until it opens; remove this robots line then.
+        robots: { index: false, follow: true },
     };
 }
 

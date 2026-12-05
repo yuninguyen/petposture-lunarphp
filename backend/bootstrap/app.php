@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ErrorCode;
+use App\Http\Middleware\AddNoindexHeader;
 use App\Http\Middleware\AttachCloudflarePurgeWarning;
 use App\Http\Middleware\EnforceAdminApiPermission;
 use App\Http\Middleware\RefreshMailConfig;
@@ -28,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        // The API host must not be indexed: every response, JSON, redirect or file, gets X-Robots-Tag.
+        $middleware->append(AddNoindexHeader::class);
         $middleware->redirectTo('/admin/login');
         $middleware->statefulApi();
         $middleware->alias([
