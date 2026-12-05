@@ -36,7 +36,8 @@ class PriceCheckedDateTest extends TestCase
         $this->seed(RoleSeeder::class);
         Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
         Carbon::setTestNow(Carbon::parse('2026-12-06 09:00:00', 'UTC'));
-        Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'exchange_rate' => 1, 'decimal_places' => 2, 'enabled' => true, 'default' => true, 'sync_prices' => false]);
+        // The default-records migration already creates USD, so only create it when it is missing.
+        Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'exchange_rate' => 1, 'decimal_places' => 2, 'enabled' => true, 'default' => true, 'sync_prices' => false]);
         TaxClass::query()->create(['name' => 'Default Tax', 'default' => true]);
 
         $group = AttributeGroup::query()->create([
