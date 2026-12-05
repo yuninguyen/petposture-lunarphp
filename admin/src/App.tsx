@@ -30,6 +30,7 @@ const CollectionGroupsPage = lazy(() => import('@/features/collection-groups/Col
 const CollectionsPage = lazy(() => import('@/features/collections/CollectionsPage').then(m => ({ default: m.CollectionsPage })));
 const ProductsListPage = lazy(() => import('@/features/products/ProductsListPage').then(m => ({ default: m.ProductsListPage })));
 const ProductFormPage = lazy(() => import('@/features/products/ProductFormPage').then(m => ({ default: m.ProductFormPage })));
+const PriceChecksPage = lazy(() => import('@/features/products/PriceChecksPage').then(m => ({ default: m.PriceChecksPage })));
 const OrdersListPage = lazy(() => import('@/features/orders/OrdersListPage').then(m => ({ default: m.OrdersListPage })));
 const OrderFormPage = lazy(() => import('@/features/orders/OrderFormPage').then(m => ({ default: m.OrderFormPage })));
 const OrderDetailPage = lazy(() => import('@/features/orders/OrderDetailPage').then(m => ({ default: m.OrderDetailPage })));
@@ -337,6 +338,7 @@ export function AppRoutes({ userRoles, userAbilities = [] }: { userRoles: string
         <Route path="/collection-groups" element={<CollectionGroupsPage />} />
         <Route path="/collections" element={<CollectionsPage />} />
         <Route path="/products" element={<ProductsListPage canImport={isCoreAdmin} />} />
+        <Route path="/products/price-checks" element={<PriceChecksPage />} />
         <Route path="/products/:id" element={<ProductFormPage key={location.pathname} />} />
         <Route path="/solutions" element={<SolutionsListPage />} />
         <Route path="/solutions/new" element={<SolutionFormPage key={location.pathname} />} />

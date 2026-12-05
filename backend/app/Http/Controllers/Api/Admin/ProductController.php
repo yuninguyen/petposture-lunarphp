@@ -7,12 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Http\Resources\Admin\ProductResource;
+use App\Models\AffiliateNetwork;
 use App\Models\CuratorMedia;
 use App\Models\PickMerchant;
 use App\Models\ProductRedirect;
 use App\Models\SeoMetadata;
 use App\Services\Admin\ProductAttributeService;
 use App\Services\ProductRouteService;
+use App\Support\AffiliatePriceVisibility;
 use App\Support\PickKind;
 use App\Support\RetailerUrl;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +24,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
+use Lunar\FieldTypes\Text;
 use Lunar\Models\Attribute;
 use Lunar\Models\Currency;
 use Lunar\Models\Language;
@@ -300,7 +303,7 @@ class ProductController extends Controller
                 $locked->productType,
                 'product',
                 $locked->attribute_data ?? collect(),
-                $validated['attributes']
+                $this->stampMainPriceDate($locked, $validated['attributes'])
             );
             $locked->status = $validated['status'];
             $locked->brand_id = $validated['brand_id'] ?? null;
@@ -417,6 +420,99 @@ class ProductController extends Controller
         return response()->json(['updated' => $updated]);
     }
 
+    /** Every store of every Pick that has a price typed in, except Amazon, oldest checked date first. */
+    public function priceChecks(): JsonResponse
+    {
+        $networks = AffiliateNetwork::query()->get()->keyBy('slug');
+        $products = PickKind::constrain(Product::query(), PickKind::PICK)->get();
+        $merchants = PickMerchant::query()->with('network')
+            ->whereIn('product_id', $products->pluck('id'))
+            ->orderBy('position')
+            ->get()
+            ->groupBy('product_id');
+        $rows = [];
+
+        foreach ($products as $product) {
+            $name = (string) ($product->translateAttribute('name') ?: 'Untitled product');
+            $slug = trim((string) $product->translateAttribute('affiliate_network_slug'));
+            $url = RetailerUrl::web($product->translateAttribute('external_url'));
+            $price = trim((string) $product->translateAttribute('reference_price'));
+
+            if ($price !== '' && ! AffiliatePriceVisibility::isAmazon($slug, $url)) {
+                $rows[] = [
+                    'product_id' => $product->id,
+                    'merchant_id' => null,
+                    'product_name' => $name,
+                    'status' => $product->status,
+                    'store_name' => $networks->get($slug)?->name ?? ($slug !== '' ? $slug : null),
+                    'store_url' => $url,
+                    'price' => $price,
+                    'price_checked_date' => $this->storedDate($product->translateAttribute('price_checked_date')),
+                ];
+            }
+
+            foreach ($merchants->get($product->id, collect()) as $merchant) {
+                $merchantUrl = RetailerUrl::web($merchant->url);
+
+                if ($merchant->price === null || $merchant->network === null || AffiliatePriceVisibility::isAmazon($merchant->network->slug, $merchant->url)) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'product_id' => $product->id,
+                    'merchant_id' => $merchant->id,
+                    'product_name' => $name,
+                    'status' => $product->status,
+                    'store_name' => $merchant->network->name,
+                    'store_url' => $merchantUrl,
+                    'price' => (string) $merchant->price,
+                    'price_checked_date' => $merchant->price_checked_date?->format('Y-m-d'),
+                ];
+            }
+        }
+
+        usort($rows, fn (array $a, array $b): int => ($a['price_checked_date'] ?? '') <=> ($b['price_checked_date'] ?? ''));
+
+        return response()->json(['data' => $rows]);
+    }
+
+    /**
+     * Marks stores as checked today without changing their price. The price the person saw must still be the stored one,
+     * so a price that changed since the list was loaded is skipped, not stamped.
+     */
+    public function markPriceChecked(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.merchant_id' => ['nullable', 'integer'],
+            'items.*.price' => ['required', 'string', 'max:32'],
+        ]);
+        $today = now('UTC')->toDateString();
+        $stamped = 0;
+        $skipped = [];
+
+        DB::transaction(function () use ($validated, $request, $today, &$stamped, &$skipped): void {
+            foreach ($validated['items'] as $item) {
+                $reason = $this->stampPriceChecked($item, $today, $request->user());
+
+                if ($reason === null) {
+                    $stamped++;
+
+                    continue;
+                }
+
+                $skipped[] = [
+                    'product_id' => (int) $item['product_id'],
+                    'merchant_id' => isset($item['merchant_id']) ? (int) $item['merchant_id'] : null,
+                    'reason' => $reason,
+                ];
+            }
+        });
+
+        return response()->json(['stamped' => $stamped, 'skipped' => $skipped]);
+    }
+
     public function destroy(Request $request, Product $product): Response
     {
         $product->loadMissing('defaultUrl');
@@ -468,14 +564,21 @@ class ProductController extends Controller
         $keep = [];
 
         foreach (array_values($rows) as $index => $row) {
+            $merchant = isset($row['id']) ? $existing->get((int) $row['id']) : null;
+            $price = isset($row['price']) && $row['price'] !== '' ? round((float) $row['price'], 2) : null;
+            $date = ($row['price_checked_date'] ?? '') !== '' ? $row['price_checked_date'] : null;
+
+            if (array_key_exists('price_checked_date', $row)) {
+                $date = $this->checkedDateFor($price, $date, $this->priceKey($merchant?->price), $merchant?->price_checked_date?->format('Y-m-d'));
+            }
+
             $values = [
                 'position' => $index + 1,
                 'affiliate_network_id' => (int) $row['affiliate_network_id'],
                 'url' => RetailerUrl::web($row['url']),
-                'price' => isset($row['price']) && $row['price'] !== '' ? round((float) $row['price'], 2) : null,
-                'price_checked_date' => ($row['price_checked_date'] ?? '') !== '' ? $row['price_checked_date'] : null,
+                'price' => $price,
+                'price_checked_date' => $date,
             ];
-            $merchant = isset($row['id']) ? $existing->get((int) $row['id']) : null;
 
             if ($merchant) {
                 $merchant->update($values);
@@ -487,6 +590,166 @@ class ProductController extends Controller
         }
 
         PickMerchant::query()->where('product_id', $product->id)->whereNotIn('id', $keep)->delete();
+    }
+
+    /**
+     * The product's own price and checked date. Applies only when both keys are in the request; otherwise the date is left alone.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function stampMainPriceDate(Product $product, array $attributes): array
+    {
+        if (! array_key_exists('reference_price', $attributes) || ! array_key_exists('price_checked_date', $attributes)) {
+            return $attributes;
+        }
+
+        $attributes['price_checked_date'] = $this->checkedDateFor(
+            $attributes['reference_price'],
+            $attributes['price_checked_date'],
+            $this->priceKey($product->translateAttribute('reference_price')),
+            $this->storedDate($product->translateAttribute('price_checked_date')),
+        );
+
+        return $attributes;
+    }
+
+    /**
+     * The checked date to save with a price. A price that changed gets today's date (UTC) when the person did not type a
+     * date of their own, meaning the date is empty or still the stored one. Anything else keeps the date that was sent.
+     */
+    private function checkedDateFor(mixed $price, mixed $date, ?string $storedPrice, ?string $storedDate): mixed
+    {
+        $newPrice = $this->priceKey($price);
+
+        if ($newPrice === null || $newPrice === $storedPrice) {
+            return $date;
+        }
+
+        $typed = $this->scalarText($date);
+
+        if ($typed !== '' && $typed !== $storedDate) {
+            return $date;
+        }
+
+        return now('UTC')->toDateString();
+    }
+
+    /**
+     * A price as a comparable value, so that "49.9", "49.90" and "$49.90" are the same price. Null when it is empty.
+     */
+    private function priceKey(mixed $value): ?string
+    {
+        $raw = str_replace(['$', ','], '', $this->scalarText($value));
+
+        if ($raw === '') {
+            return null;
+        }
+
+        return is_numeric($raw) ? rtrim(rtrim(sprintf('%.6F', (float) $raw), '0'), '.') : $raw;
+    }
+
+    /** A stored checked date as Y-m-d, or null when it is empty or not a real calendar date. */
+    private function storedDate(mixed $value): ?string
+    {
+        $raw = $this->scalarText($value);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $raw);
+
+        return $date && $date->format('Y-m-d') === $raw ? $raw : null;
+    }
+
+    private function scalarText(mixed $value): string
+    {
+        return is_scalar($value) ? trim((string) $value) : '';
+    }
+
+    /**
+     * Stamps one store as checked today and returns null, or returns the reason it was skipped. Only the checked date changes.
+     *
+     * @param  array{product_id: int|string, merchant_id?: int|string|null, price: string}  $item
+     */
+    private function stampPriceChecked(array $item, string $today, mixed $user): ?string
+    {
+        $product = Product::query()->lockForUpdate()->find($item['product_id']);
+
+        if (! $product) {
+            return 'product_not_found';
+        }
+
+        if (PickKind::of($product) !== PickKind::PICK) {
+            return 'not_a_pick';
+        }
+
+        $seen = $this->priceKey($item['price']);
+
+        if (($item['merchant_id'] ?? null) === null) {
+            $slug = trim((string) $product->translateAttribute('affiliate_network_slug'));
+            $skip = $this->priceCheckSkip(
+                AffiliatePriceVisibility::isAmazon($slug, $product->translateAttribute('external_url')),
+                $this->priceKey($product->translateAttribute('reference_price')),
+                $seen,
+            );
+
+            if ($skip !== null) {
+                return $skip;
+            }
+
+            $key = 'price_checked_date';
+            $before = $this->storedDate($product->translateAttribute('price_checked_date'));
+            $data = $product->attribute_data ?? collect();
+            $data->put('price_checked_date', new Text($today));
+            $product->attribute_data = $data;
+        } else {
+            $merchant = PickMerchant::query()->with('network')
+                ->where('product_id', $product->id)
+                ->find((int) $item['merchant_id']);
+
+            if (! $merchant || ! $merchant->network) {
+                return 'store_not_found';
+            }
+
+            $skip = $this->priceCheckSkip(
+                AffiliatePriceVisibility::isAmazon($merchant->network->slug, $merchant->url),
+                $this->priceKey($merchant->price),
+                $seen,
+            );
+
+            if ($skip !== null) {
+                return $skip;
+            }
+
+            $key = "merchant.{$merchant->id}.price_checked_date";
+            $before = $merchant->price_checked_date?->format('Y-m-d');
+            $merchant->update(['price_checked_date' => $today]);
+        }
+
+        // Saving the product (even with no change of its own) fires the observers that refresh the public caches.
+        $product->save();
+
+        activity()
+            ->causedBy($user)
+            ->performedOn($product)
+            ->event('updated')
+            ->withProperties([
+                'before' => [$key => $before],
+                'after' => [$key => $today],
+            ])
+            ->log('updated');
+
+        return null;
+    }
+
+    private function priceCheckSkip(bool $amazon, ?string $storedPrice, ?string $seenPrice): ?string
+    {
+        if ($amazon) {
+            return 'amazon';
+        }
+
+        if ($storedPrice === null) {
+            return 'no_price';
+        }
+
+        return $storedPrice === $seenPrice ? null : 'price_changed';
     }
 
     private function syncMedia(Product $product, array $requested): void

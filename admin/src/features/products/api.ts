@@ -96,6 +96,13 @@ export async function bulkDeleteProducts(ids: number[]): Promise<void> { await f
 export async function bulkUpdateProductStatus(ids: number[], status: ProductStatus): Promise<{ updated: number }> { return fetchJson('/admin/products/bulk-status', { method: 'POST', body: { ids, status } }); }
 export async function deleteProduct(id: number): Promise<void> { await fetchJson(`/admin/products/${id}`, { method: 'DELETE' }); }
 
+/** One store of a Pick that has a price typed in (not Amazon). merchant_id is null for the Pick's own store. */
+export interface PriceCheckRow { product_id: number; merchant_id: number | null; product_name: string; status: ProductStatus; store_name: string | null; store_url: string | null; price: string; price_checked_date: string | null }
+export interface PriceCheckItem { product_id: number; merchant_id: number | null; price: string }
+export interface PriceCheckResult { stamped: number; skipped: Array<{ product_id: number; merchant_id: number | null; reason: string }> }
+export async function fetchPriceChecks(): Promise<PriceCheckRow[]> { return unwrap(await fetchJson<PriceCheckRow[] | { data: PriceCheckRow[] }>('/admin/products/price-checks')); }
+export async function markPriceChecked(items: PriceCheckItem[]): Promise<PriceCheckResult> { return fetchJson<PriceCheckResult>('/admin/products/price-checks', { method: 'POST', body: { items } }); }
+
 function flattenNodes(nodes: CollectionNode[], parents: string[] = []): CollectionOption[] {
   return nodes.flatMap((node) => {
     const name = node.name.en || node.name.vi || `#${node.id}`;
@@ -130,6 +137,8 @@ export function useCreateProductAssociation() { const qc = useQueryClient(); ret
 export function useDeleteProductAssociation() { const qc = useQueryClient(); return useMutation({ mutationFn: ({ productId, associationId }: { productId: number; associationId: number }) => deleteProductAssociation(productId, associationId), onSuccess: (_data, variables) => qc.invalidateQueries({ queryKey: ['products', variables.productId, 'associations'] }) }); }
 export function useBulkDeleteProducts() { const qc = useQueryClient(); return useMutation({ mutationFn: bulkDeleteProducts, onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }) }); }
 export function useBulkUpdateProductStatus() { const qc = useQueryClient(); return useMutation({ mutationFn: ({ ids, status }: { ids: number[]; status: ProductStatus }) => bulkUpdateProductStatus(ids, status), onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }) }); }
+export function usePriceChecks() { return useQuery({ queryKey: ['price-checks'], queryFn: fetchPriceChecks }); }
+export function useMarkPriceChecked() { const qc = useQueryClient(); return useMutation({ mutationFn: markPriceChecked, onSuccess: () => qc.invalidateQueries({ queryKey: ['price-checks'] }) }); }
 export interface ProductImportRow { row: number; name: string; variant: string; price: string; brand: string; status: 'create' | 'skipped_duplicate' | 'error'; reasons: string[]; warnings: string[]; photos: { slot: number; source: 'library' | 'url'; label: string; alt: string }[] }
 export interface ProductImportPreview { summary: { create: number; skipped_duplicate: number; error: number }; rows: ProductImportRow[] }
 export interface ProductImportResult {
