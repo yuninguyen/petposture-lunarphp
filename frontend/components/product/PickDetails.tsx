@@ -7,7 +7,7 @@ import { MentionedInPosts, type MentionedPost } from './MentionedInPosts';
 import { PickAccordionSection } from './PickAccordionSection';
 import { PickCard } from './PickCard';
 import { PickGallery } from './PickGallery';
-import { PickBuyBox, PickSpecs, PickVariantProvider } from './PickVariantSelector';
+import { PickBuyBox, PickEndBuyLinks, PickSpecs, PickVariantProvider } from './PickVariantSelector';
 
 export { PICK_DISCLOSURE } from '@/lib/pick';
 
@@ -29,7 +29,7 @@ function SectionTitle({ children }: { children: string }) {
 //
 // The top is a short hero: the photo on the left, the title and the buy box on the right, each as tall as its
 // own content. Everything else runs full width underneath, so neither column can end up empty:
-// our take, best for, product details (the quick specs), the practical difference, pros and cons.
+// our take, best for, product details (the quick specs), why this one, pros and cons, then a second buy button.
 // On a phone the order is: title, photo, buy box, then the rest as written.
 // Every editorial block is left out when it was not entered.
 export function PickDetails({ product, related, mentionedIn = [] }: { product: PickProduct; related: Product[]; mentionedIn?: MentionedPost[] }) {
@@ -154,7 +154,7 @@ export function PickDetails({ product, related, mentionedIn = [] }: { product: P
 
                     {hasPractical && (
                         <div>
-                            <SectionTitle>The practical difference</SectionTitle>
+                            <SectionTitle>Why this one</SectionTitle>
                             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                 {pick.problem && (
                                     <div className={cardClass}>
@@ -205,6 +205,8 @@ export function PickDetails({ product, related, mentionedIn = [] }: { product: P
                             </div>
                         </div>
                     )}
+
+                    <PickEndBuyLinks pick={pick} slug={product.slug} />
                 </div>
                 </PickVariantProvider>
             </section>

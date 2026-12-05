@@ -211,7 +211,8 @@ export function pickListStats(picks: PickProduct[]): { count: number; latestChec
 export const RELATED_PICK_COUNT = 3;
 
 /**
- * The Picks to suggest under a Pick: the others, the ones for a shared breed first. They are matched on "id":
+ * The Picks to suggest under a Pick: the others, in four groups, each keeping the order of the list: first those that
+ * share a solution and a breed, then a solution only, then a breed only, then the rest. They are matched on "id":
  * the API sends no "productId" (the Product type still declares one), and comparing on it left this list empty.
  */
 export function relatedPicks(
@@ -219,11 +220,20 @@ export function relatedPicks(
     currentId: number,
     breeds: string[] = [],
     count: number = RELATED_PICK_COUNT,
+    solutionTags: string[] = [],
 ): PickProduct[] {
     const others = pickProducts(products).filter((candidate) => candidate.id !== currentId);
     const sharesBreed = (candidate: PickProduct) => candidate.pick.bestForBreeds.some((breed) => breeds.includes(breed));
+    const sharesSolution = (candidate: PickProduct) => (candidate.solutionTags ?? []).some((tag) => solutionTags.includes(tag));
+    const group = (candidate: PickProduct) => {
+        if (sharesSolution(candidate) && sharesBreed(candidate)) return 0;
+        if (sharesSolution(candidate)) return 1;
+        if (sharesBreed(candidate)) return 2;
 
-    return [...others.filter(sharesBreed), ...others.filter((candidate) => !sharesBreed(candidate))].slice(0, count);
+        return 3;
+    };
+
+    return [0, 1, 2, 3].flatMap((rank) => others.filter((candidate) => group(candidate) === rank)).slice(0, count);
 }
 
 /** The site adds this to every page title (see the title template in app/layout.tsx). */
@@ -343,7 +353,7 @@ export interface PickPriceRow {
     url: string | null;
     /** What the click report sends: { kind: 'pick', slug, merchant | variant }. */
     track: Record<string, string>;
-    /** The visible button text. */
+    /** The visible button text: "Buy" when a price is shown, "View" when there is none. */
     buttonLabel: string;
     /** What the button does, for a screen reader: "Buy on Chewy". */
     ariaLabel: string;
@@ -364,8 +374,8 @@ function priceRow(key: string, name: string, slug: string | null, logoUrl: strin
         checked: shown ? formatPickDate(checkedDate) : null,
         url: isPublicRetailerLink(url) ? url : null,
         track,
-        // The button names no store (the logo beside it does), and is short because its column is a fixed 104px.
-        buttonLabel: 'Buy',
+        // The button names no store (the logo beside it does). Without a price the reader is sent to check it, so it says so.
+        buttonLabel: shown ? 'Buy' : 'View',
         ariaLabel,
     };
 }

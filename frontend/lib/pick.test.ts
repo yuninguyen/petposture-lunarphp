@@ -109,13 +109,20 @@ describe('the price table', () => {
         expect(pickPriceRows(pick(), null, false, 'bowl')[0]).toMatchObject({ name: 'Chewy', logo: { src: '/images/retailers/chewy.png' }, buttonLabel: 'Buy' });
     });
 
-    it('gives every store the same short "Buy" on its button: a longer word spills out of the fixed 104px column', () => {
+    it('says "Buy" on a button whose store has a price shown, whatever the store', () => {
         for (const retailer of ['chewy', 'petsmart', 'amazon', 'walmart', 'petco', 'pet-supplies-plus']) {
             const [row] = pickPriceRows(pick({ retailer, retailerName: null }), null, false, 'bowl');
 
             expect(row.buttonLabel, retailer).toBe('Buy');
-            expect(row.buttonLabel.length).toBeLessThanOrEqual(3);
         }
+    });
+
+    it('says "View" on a button whose row has no price shown, not "Buy"', () => {
+        const [noPrice] = pickPriceRows(pick({ referencePrice: null }), null, false, 'bowl');
+        const [noDate] = pickPriceRows(pick({ priceCheckedDate: null }), null, false, 'bowl');
+
+        expect(noPrice).toMatchObject({ price: null, buttonLabel: 'View', ariaLabel: 'Buy on Chewy' });
+        expect(noDate).toMatchObject({ price: null, buttonLabel: 'View' });
     });
 
     it('finds each store\'s logo by its slug whatever the case, and names a store with no logo in text', () => {
@@ -495,6 +502,43 @@ describe('relatedPicks', () => {
         );
 
         expect(related.map((p) => p.slug)).toEqual(['pick-3', 'pick-5', 'pick-2']);
+    });
+
+    it('ranks a shared solution and breed first, then a solution alone, then a breed alone, then the rest, each in list order', () => {
+        const tagged = (id: number, breeds: string[], tags: string[]) => ({ ...apiPick(id, breeds), solutionTags: tags }) as unknown as PickProduct;
+        const related = relatedPicks(
+            [
+                apiPick(1, ['pug']),                          // the viewed Pick
+                tagged(2, [], []),                            // d: the rest
+                tagged(3, ['corgi'], ['feeding']),            // b: solution only
+                tagged(4, ['pug'], []),                       // c: breed only
+                tagged(5, ['pug'], ['feeding']),              // a: solution and breed
+                tagged(6, ['corgi'], ['comfort']),            // d
+                tagged(7, ['pug'], ['walking']),              // c
+                tagged(8, ['pug'], ['feeding', 'walking']),   // a
+                tagged(9, [], ['feeding']),                   // b
+            ],
+            1,
+            ['pug'],
+            9,
+            ['feeding'],
+        );
+
+        expect(related.map((p) => p.slug)).toEqual(['pick-5', 'pick-8', 'pick-3', 'pick-9', 'pick-4', 'pick-7', 'pick-2', 'pick-6']);
+    });
+
+    it('still matches on breeds alone when no solution is passed, as before', () => {
+        const tagged = (id: number, tags: string[]) => ({ ...apiPick(id), solutionTags: tags }) as unknown as PickProduct;
+        const related = relatedPicks([apiPick(1), tagged(2, ['feeding']), apiPick(3, ['pug'])], 1, ['pug']);
+
+        expect(related.map((p) => p.slug)).toEqual(['pick-3', 'pick-2']);
+    });
+
+    it('keeps the count: the first ones of the ranking, at most the count given', () => {
+        const tagged = (id: number, tags: string[]) => ({ ...apiPick(id), solutionTags: tags }) as unknown as PickProduct;
+        const related = relatedPicks([apiPick(1), apiPick(2), tagged(3, ['feeding']), apiPick(4)], 1, [], 2, ['feeding']);
+
+        expect(related.map((p) => p.slug)).toEqual(['pick-3', 'pick-2']);
     });
 
     it('returns nothing when the viewed Pick is the only one', () => {
