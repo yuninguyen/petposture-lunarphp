@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PickVariant, ProductPick } from '@/types/shop';
-import { PickBuyBox, PickEndBuyLinks, PickSpecs, PickVariantProvider } from './PickVariantSelector';
+import { PickBuyBox, PickSpecs, PickVariantProvider } from './PickVariantSelector';
 
 const pick: ProductPick = {
     retailer: 'chewy', retailerName: 'Chewy', url: 'https://retailer.example/balance-harness', referencePrice: 45.95, priceCheckedDate: '2026-11-17',
@@ -290,7 +290,7 @@ describe('Pick buy box for Amazon and tracked buy links', () => {
     });
 });
 
-describe('Pick buy links: the label of a row without a price, and the buttons after the content', () => {
+describe('Pick buy links: the label of a row without a price', () => {
     it('says "View" on a store whose price is not shown, and "Buy" on one whose price is', () => {
         const noPrice = renderToStaticMarkup(<PickVariantProvider><PickBuyBox slug="balance-harness" pick={{ ...pick, referencePrice: null }} /></PickVariantProvider>);
         const withPrice = renderToStaticMarkup(<PickVariantProvider><PickBuyBox slug="balance-harness" pick={pick} /></PickVariantProvider>);
@@ -299,20 +299,5 @@ describe('Pick buy links: the label of a row without a price, and the buttons af
         expect(noPrice).not.toContain('>Buy<');
         expect(withPrice).toContain('>Buy<');
         expect(withPrice).not.toContain('>View<');
-    });
-
-    it('follows the chosen variant in its link, the same as the buy box', () => {
-        const html = renderToStaticMarkup(<PickVariantProvider variants={[camo, black]}><PickEndBuyLinks pick={pick} slug="balance-harness" /></PickVariantProvider>);
-
-        expect(html).toContain('href="https://retailer.example/balance-harness?variant=1"');
-        expect(html).toContain('aria-label="Buy on Chewy"');
-        expect(html).not.toContain('variant=2');
-        expect(html).not.toContain('$');
-    });
-
-    it('draws nothing when no store has a link', () => {
-        const html = renderToStaticMarkup(<PickVariantProvider><PickEndBuyLinks pick={{ ...pick, url: null }} slug="balance-harness" /></PickVariantProvider>);
-
-        expect(html).toBe('');
     });
 });

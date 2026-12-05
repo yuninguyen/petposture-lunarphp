@@ -123,36 +123,6 @@ function PriceRow({ row, save }: { row: PickPriceRow; save?: string }) {
     );
 }
 
-// A second set of buy buttons, after the editorial content, so the reader does not have to scroll back up to buy. It follows
-// the chosen variant like the buy box does, names each store on its button, and shows no prices.
-export function PickEndBuyLinks({ pick, slug }: { pick: ProductPick; slug: string }) {
-    const { variants, selected } = usePickVariant();
-    const hasVariantChoice = variants.length > 1;
-    const rows = pickPriceRows(pick, selected, hasVariantChoice, slug);
-    const linked = rows.flatMap((row) => (row.url ? [{ row, url: row.url }] : []));
-
-    if (linked.length === 0) return null;
-
-    return (
-        <div className="text-center">
-            <div className="flex flex-wrap justify-center gap-3">
-                {linked.map(({ row, url }) => (
-                    <AffiliateBuyLink
-                        key={row.key}
-                        href={url}
-                        track={row.track}
-                        ariaLabel={row.ariaLabel}
-                        className={buttonClasses({ variant: 'primary', size: 'md' })}
-                    >
-                        {row.ariaLabel}
-                    </AffiliateBuyLink>
-                ))}
-            </div>
-            <p className="mt-4 text-xs leading-5 text-zinc-500">{linked.length > 1 ? PICK_DISCLOSURE_MANY : PICK_DISCLOSURE}</p>
-        </div>
-    );
-}
-
 export function PickBuyBox({ pick, slug }: { pick: ProductPick; slug: string }) {
     const { variants, selected, select } = usePickVariant();
     const hasVariantChoice = variants.length > 1;
