@@ -1,7 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getConsent } from '@/lib/cookieConsent';
 import { AFFILIATE_CLICK_PATH, isPublicRetailerLink, reportAffiliateClick } from './affiliate-click';
 
+vi.mock('@/lib/cookieConsent', () => ({ getConsent: vi.fn(() => null) }));
+
+const consentGranted = () => vi.mocked(getConsent).mockReturnValue({
+    essential: true,
+    analytics: true,
+    method: 'accept_all',
+    decidedAt: 0,
+});
+
 afterEach(() => {
+    vi.mocked(getConsent).mockReturnValue(null);
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
 });
@@ -75,5 +86,81 @@ describe('reportAffiliateClick', () => {
 
         vi.stubGlobal('navigator', { sendBeacon: () => { throw new Error('blocked'); } });
         expect(() => reportAffiliateClick({ kind: 'pick', slug: 'x' })).not.toThrow();
+    });
+
+    it('sends a GA4 affiliate_click event with affiliate_ parameters when analytics consent is granted', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const sendBeacon = vi.fn(() => true);
+        const gtag = vi.fn();
+        vi.stubGlobal('navigator', { sendBeacon });
+        vi.stubGlobal('window', { gtag });
+        consentGranted();
+
+        reportAffiliateClick({ kind: 'pick', slug: 'necoichi-bowl', merchant: '3' });
+
+        expect(gtag).toHaveBeenCalledTimes(1);
+        expect(gtag).toHaveBeenCalledWith('event', 'affiliate_click', {
+            affiliate_kind: 'pick',
+            affiliate_slug: 'necoichi-bowl',
+            affiliate_merchant: '3',
+        });
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send the GA4 event without analytics consent', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const gtag = vi.fn();
+        vi.stubGlobal('navigator', { sendBeacon: vi.fn(() => true) });
+        vi.stubGlobal('window', { gtag });
+        vi.mocked(getConsent).mockReturnValue({ essential: true, analytics: false, method: 'customize', decidedAt: 0 });
+
+        reportAffiliateClick({ kind: 'pick', slug: 'x' });
+
+        expect(gtag).not.toHaveBeenCalled();
+    });
+
+    it('does not send the GA4 event when gtag is not a function', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const sendBeacon = vi.fn(() => true);
+        vi.stubGlobal('navigator', { sendBeacon });
+        vi.stubGlobal('window', { gtag: 'not-a-function' });
+        consentGranted();
+
+        expect(() => reportAffiliateClick({ kind: 'pick', slug: 'x' })).not.toThrow();
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the GA4 event even when the browser has no sendBeacon', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const gtag = vi.fn();
+        vi.stubGlobal('navigator', {});
+        vi.stubGlobal('window', { gtag });
+        consentGranted();
+
+        reportAffiliateClick({ kind: 'pick', slug: 'x' });
+
+        expect(gtag).toHaveBeenCalledWith('event', 'affiliate_click', { affiliate_kind: 'pick', affiliate_slug: 'x' });
+    });
+
+    it('keeps the beacon when gtag throws, and never throws', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const sendBeacon = vi.fn(() => true);
+        vi.stubGlobal('navigator', { sendBeacon });
+        vi.stubGlobal('window', { gtag: () => { throw new Error('blocked'); } });
+        consentGranted();
+
+        expect(() => reportAffiliateClick({ kind: 'pick', slug: 'x' })).not.toThrow();
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
+    });
+
+    it('still sends the GA4 event when sendBeacon throws, and never throws', () => {
+        vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+        const gtag = vi.fn();
+        vi.stubGlobal('navigator', { sendBeacon: () => { throw new Error('blocked'); } });
+        vi.stubGlobal('window', { gtag });
+        consentGranted();
+
+        expect(() => reportAffiliateClick({ kind: 'pick', slug: 'x' })).not.toThrow();
+        expect(gtag).toHaveBeenCalledTimes(1);
     });
 });

@@ -15,6 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
         title: page?.meta_title || page?.title || 'Shipping Policy',
         description: page?.meta_description || "Understand PetPosture's shipping times, rates, and zones for carefully selected pet products.",
         alternates: { canonical: `/${SLUG}` },
+        // SHOP-HIDDEN: the shop is hidden, so keep these out of the index until it opens; remove this robots line then.
+        robots: { index: false, follow: true },
     };
 }
 

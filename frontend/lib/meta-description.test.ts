@@ -17,6 +17,27 @@ describe('toMetaDescription', () => {
     expect(toMetaDescription('<p>Ramps &amp; stairs&nbsp;for the dog&#39;s &quot;back&quot;</p>')).toBe('Ramps & stairs for the dog\'s "back"');
   });
 
+  it('decodes decimal and hex numeric entities the API sends, such as &#039; and &#x2019;', () => {
+    expect(toMetaDescription('<p>The dog&#039;s bed &#8217;n&#x27; ramp &#x2019;s</p>')).toBe('The dog\'s bed \u2019n\' ramp \u2019s');
+  });
+
+  it('decodes &apos; as an apostrophe', () => {
+    expect(toMetaDescription('<p>Dog&apos;s ramp</p>')).toBe('Dog\'s ramp');
+  });
+
+  it('decodes in one pass, so an escaped entity stays literal text', () => {
+    expect(toMetaDescription('<p>Shown as &amp;#039; in the editor</p>')).toBe('Shown as &#039; in the editor');
+    expect(toMetaDescription('<p>&amp;amp; stays as &amp;</p>')).toBe('&amp; stays as &');
+  });
+
+  it('leaves numeric entities for invalid code points unchanged and does not throw', () => {
+    expect(toMetaDescription('<p>Bad &#99999999; and &#x110000; and &#xD800; ok</p>')).toBe('Bad &#99999999; and &#x110000; and &#xD800; ok');
+  });
+
+  it('leaves unknown names, including object property names, and NUL unchanged', () => {
+    expect(toMetaDescription('<p>&constructor; &toString; &foo; &#0;</p>')).toBe('&constructor; &toString; &foo; &#0;');
+  });
+
   it('keeps text that already fits untouched', () => {
     const text = 'a'.repeat(META_DESCRIPTION_MAX_LENGTH);
     expect(toMetaDescription(text)).toBe(text);
