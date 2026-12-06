@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ form: { current: null as any }, networks: [] a
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key) }) }));
 vi.mock('@/features/affiliate-networks/api', () => ({ useMerchantOptions: () => ({ data: mocks.networks, isError: mocks.isError }) }));
 
-import { MAX_OTHER_MERCHANTS, PickMerchantsEditor } from './PickMerchantsEditor';
+import { MAX_OTHER_MERCHANTS, PickMerchantsEditor, utcToday } from './PickMerchantsEditor';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -121,7 +121,7 @@ describe('PickMerchantsEditor', () => {
     expect((store.querySelector('input[type="date"]') as HTMLInputElement).value).toBe('');
     expect((store.querySelector('input[inputmode="decimal"]') as HTMLInputElement).value).toBe('');
 
-    expect(values().merchants).toEqual([{ id: null, affiliate_network_id: 4, url: 'https://www.petsmart.com/dog/x.html', price: '', price_checked_date: '' }]);
+    expect(values().merchants).toEqual([{ id: null, affiliate_network_id: 4, url: 'https://www.petsmart.com/dog/x.html', price: '', price_checked_date: '', out_of_stock_date: '' }]);
   });
 
   it('does not offer a merchant that is already on the list, in the main store or in another row', () => {
@@ -180,5 +180,41 @@ describe('PickMerchantsEditor', () => {
     mount();
 
     expect(host.textContent).toContain('products.merchants.load_failed');
+  });
+});
+
+describe('PickMerchantsEditor out of stock', () => {
+  it('ticking marks today (UTC) for the first store, and unticking clears it', () => {
+    mount();
+    const box = main().querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+
+    act(() => box.click());
+    expect(box.checked).toBe(true);
+    expect(values().attributes.out_of_stock_date).toBe(utcToday());
+
+    act(() => box.click());
+    expect(box.checked).toBe(false);
+    expect(values().attributes.out_of_stock_date).toBe('');
+  });
+
+  it('keeps the stored day of a store that stays ticked, so saving does not move it', () => {
+    mount({ merchants: [row({ id: 9, affiliate_network_id: 4, url: 'https://www.petsmart.com/x', out_of_stock_date: '2026-12-01' })] });
+
+    const box = extras()[0].querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(values().merchants[0].out_of_stock_date).toBe('2026-12-01');
+  });
+
+  it('marks another store the same way, and offers the box on a store on Amazon too, with the 7 day help line', () => {
+    mount({ slug: 'amazon' });
+    expect(main().querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(main().textContent).toContain('products.merchants.out_of_stock_help');
+
+    act(() => button('products.merchants.add').click());
+    const [store] = extras();
+    const box = store.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    act(() => box.click());
+    expect(values().merchants[0].out_of_stock_date).toBe(utcToday());
   });
 });

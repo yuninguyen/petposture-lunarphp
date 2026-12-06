@@ -34,15 +34,30 @@ final class AffiliatePriceVisibility
             return false;
         }
 
-        $checked = self::checkedDay($checkedDate);
-        if ($checked === null) {
+        return self::isFresh($checkedDate);
+    }
+
+    /**
+     * Whether a store is shown as out of stock: its "out of stock" day is within the same window as a price's checked date.
+     * Unlike a price, this is also sent for Amazon.
+     */
+    public static function outOfStockShown(mixed $outOfStockDate = null): bool
+    {
+        return self::isFresh($outOfStockDate);
+    }
+
+    /** Whether a date is a real day that is not in the future (one day allowed for time zones) and not older than seven days. */
+    private static function isFresh(mixed $date): bool
+    {
+        $day = self::checkedDay($date);
+        if ($day === null) {
             return false;
         }
 
         $today = CarbonImmutable::now('UTC')->startOfDay();
 
-        return ! $checked->greaterThan($today->addDays(self::FUTURE_TOLERANCE_DAYS))
-            && ! $checked->lessThan($today->subDays(self::MAX_AGE_DAYS));
+        return ! $day->greaterThan($today->addDays(self::FUTURE_TOLERANCE_DAYS))
+            && ! $day->lessThan($today->subDays(self::MAX_AGE_DAYS));
     }
 
     /** Whether the retailer or the link is Amazon. The slug is "amazon" or starts with it (for example amazon-uk). */

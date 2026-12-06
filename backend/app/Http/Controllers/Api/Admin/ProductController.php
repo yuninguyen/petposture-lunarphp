@@ -420,7 +420,7 @@ class ProductController extends Controller
         return response()->json(['updated' => $updated]);
     }
 
-    /** Every store of every Pick that has a price typed in, except Amazon, oldest checked date first. */
+    /** Every store of every Pick that has a price typed in or is marked out of stock, except Amazon, oldest checked date first. */
     public function priceChecks(): JsonResponse
     {
         $networks = AffiliateNetwork::query()->get()->keyBy('slug');
@@ -437,8 +437,9 @@ class ProductController extends Controller
             $slug = trim((string) $product->translateAttribute('affiliate_network_slug'));
             $url = RetailerUrl::web($product->translateAttribute('external_url'));
             $price = trim((string) $product->translateAttribute('reference_price'));
+            $outOfStock = $this->storedDate($product->translateAttribute('out_of_stock_date'));
 
-            if ($price !== '' && ! AffiliatePriceVisibility::isAmazon($slug, $url)) {
+            if (($price !== '' || $outOfStock !== null) && ! AffiliatePriceVisibility::isAmazon($slug, $url)) {
                 $rows[] = [
                     'product_id' => $product->id,
                     'merchant_id' => null,
@@ -446,15 +447,16 @@ class ProductController extends Controller
                     'status' => $product->status,
                     'store_name' => $networks->get($slug)?->name ?? ($slug !== '' ? $slug : null),
                     'store_url' => $url,
-                    'price' => $price,
+                    'price' => $price !== '' ? $price : null,
                     'price_checked_date' => $this->storedDate($product->translateAttribute('price_checked_date')),
+                    'out_of_stock_date' => $outOfStock,
                 ];
             }
 
             foreach ($merchants->get($product->id, collect()) as $merchant) {
                 $merchantUrl = RetailerUrl::web($merchant->url);
 
-                if ($merchant->price === null || $merchant->network === null || AffiliatePriceVisibility::isAmazon($merchant->network->slug, $merchant->url)) {
+                if (($merchant->price === null && $merchant->out_of_stock_date === null) || $merchant->network === null || AffiliatePriceVisibility::isAmazon($merchant->network->slug, $merchant->url)) {
                     continue;
                 }
 
@@ -465,8 +467,9 @@ class ProductController extends Controller
                     'status' => $product->status,
                     'store_name' => $merchant->network->name,
                     'store_url' => $merchantUrl,
-                    'price' => (string) $merchant->price,
+                    'price' => $merchant->price === null ? null : (string) $merchant->price,
                     'price_checked_date' => $merchant->price_checked_date?->format('Y-m-d'),
+                    'out_of_stock_date' => $merchant->out_of_stock_date?->format('Y-m-d'),
                 ];
             }
         }
@@ -477,24 +480,27 @@ class ProductController extends Controller
     }
 
     /**
-     * Marks stores as checked today without changing their price. The price the person saw must still be the stored one,
-     * so a price that changed since the list was loaded is skipped, not stamped.
+     * Marks stores as checked today without changing their price: the price the person saw must still be the stored one,
+     * so a price that changed since the list was loaded is skipped, not stamped. With status "out_of_stock" a store is
+     * instead marked out of stock today, whatever its price (none is needed).
      */
     public function markPriceChecked(Request $request): JsonResponse
     {
+        $outOfStock = $request->input('status') === 'out_of_stock';
         $validated = $request->validate([
+            'status' => ['sometimes', 'in:checked,out_of_stock'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.merchant_id' => ['nullable', 'integer'],
-            'items.*.price' => ['required', 'string', 'max:32'],
+            'items.*.price' => [$outOfStock ? 'nullable' : 'required', 'string', 'max:32'],
         ]);
         $today = now('UTC')->toDateString();
         $stamped = 0;
         $skipped = [];
 
-        DB::transaction(function () use ($validated, $request, $today, &$stamped, &$skipped): void {
+        DB::transaction(function () use ($validated, $request, $today, $outOfStock, &$stamped, &$skipped): void {
             foreach ($validated['items'] as $item) {
-                $reason = $this->stampPriceChecked($item, $today, $request->user());
+                $reason = $this->stampPriceChecked($item, $today, $request->user(), $outOfStock);
 
                 if ($reason === null) {
                     $stamped++;
@@ -580,6 +586,11 @@ class ProductController extends Controller
                 'price_checked_date' => $date,
             ];
 
+            // Only a row that sends the date changes it: a save without the field leaves the stored day alone.
+            if (array_key_exists('out_of_stock_date', $row)) {
+                $values['out_of_stock_date'] = ($row['out_of_stock_date'] ?? '') !== '' ? $row['out_of_stock_date'] : null;
+            }
+
             if ($merchant) {
                 $merchant->update($values);
             } else {
@@ -664,11 +675,12 @@ class ProductController extends Controller
     }
 
     /**
-     * Stamps one store as checked today and returns null, or returns the reason it was skipped. Only the checked date changes.
+     * Stamps one store as checked today (its price unchanged, and no longer out of stock) or, with $outOfStock, as out of
+     * stock today. Returns null, or the reason it was skipped. Nothing else changes: a check never moves a price.
      *
-     * @param  array{product_id: int|string, merchant_id?: int|string|null, price: string}  $item
+     * @param  array{product_id: int|string, merchant_id?: int|string|null, price?: string|null}  $item
      */
-    private function stampPriceChecked(array $item, string $today, mixed $user): ?string
+    private function stampPriceChecked(array $item, string $today, mixed $user, bool $outOfStock = false): ?string
     {
         $product = Product::query()->lockForUpdate()->find($item['product_id']);
 
@@ -680,25 +692,16 @@ class ProductController extends Controller
             return 'not_a_pick';
         }
 
-        $seen = $this->priceKey($item['price']);
+        $merchant = null;
 
         if (($item['merchant_id'] ?? null) === null) {
             $slug = trim((string) $product->translateAttribute('affiliate_network_slug'));
-            $skip = $this->priceCheckSkip(
-                AffiliatePriceVisibility::isAmazon($slug, $product->translateAttribute('external_url')),
-                $this->priceKey($product->translateAttribute('reference_price')),
-                $seen,
-            );
-
-            if ($skip !== null) {
-                return $skip;
-            }
-
-            $key = 'price_checked_date';
-            $before = $this->storedDate($product->translateAttribute('price_checked_date'));
-            $data = $product->attribute_data ?? collect();
-            $data->put('price_checked_date', new Text($today));
-            $product->attribute_data = $data;
+            $amazon = AffiliatePriceVisibility::isAmazon($slug, $product->translateAttribute('external_url'));
+            $storedPrice = $this->priceKey($product->translateAttribute('reference_price'));
+            $current = [
+                'price_checked_date' => $this->storedDate($product->translateAttribute('price_checked_date')),
+                'out_of_stock_date' => $this->storedDate($product->translateAttribute('out_of_stock_date')),
+            ];
         } else {
             $merchant = PickMerchant::query()->with('network')
                 ->where('product_id', $product->id)
@@ -708,19 +711,42 @@ class ProductController extends Controller
                 return 'store_not_found';
             }
 
-            $skip = $this->priceCheckSkip(
-                AffiliatePriceVisibility::isAmazon($merchant->network->slug, $merchant->url),
-                $this->priceKey($merchant->price),
-                $seen,
-            );
+            $amazon = AffiliatePriceVisibility::isAmazon($merchant->network->slug, $merchant->url);
+            $storedPrice = $this->priceKey($merchant->price);
+            $current = [
+                'price_checked_date' => $merchant->price_checked_date?->format('Y-m-d'),
+                'out_of_stock_date' => $merchant->out_of_stock_date?->format('Y-m-d'),
+            ];
+        }
 
-            if ($skip !== null) {
-                return $skip;
+        $skip = $outOfStock
+            ? ($amazon ? 'amazon' : null)
+            : $this->priceCheckSkip($amazon, $storedPrice, $this->priceKey($item['price'] ?? null));
+
+        if ($skip !== null) {
+            return $skip;
+        }
+
+        // A store checked again with its price is available, so it is no longer marked out of stock.
+        $changes = $outOfStock ? ['out_of_stock_date' => $today] : ['price_checked_date' => $today];
+
+        if (! $outOfStock && $current['out_of_stock_date'] !== null) {
+            $changes['out_of_stock_date'] = null;
+        }
+
+        $prefix = $merchant ? "merchant.{$merchant->id}." : '';
+        $logged = fn (array $values): array => collect($values)->mapWithKeys(fn ($value, $key): array => [$prefix.$key => $value])->all();
+
+        if ($merchant) {
+            $merchant->update($changes);
+        } else {
+            $data = $product->attribute_data ?? collect();
+
+            foreach ($changes as $key => $value) {
+                $data->put($key, new Text($value ?? ''));
             }
 
-            $key = "merchant.{$merchant->id}.price_checked_date";
-            $before = $merchant->price_checked_date?->format('Y-m-d');
-            $merchant->update(['price_checked_date' => $today]);
+            $product->attribute_data = $data;
         }
 
         // Saving the product (even with no change of its own) fires the observers that refresh the public caches.
@@ -731,8 +757,8 @@ class ProductController extends Controller
             ->performedOn($product)
             ->event('updated')
             ->withProperties([
-                'before' => [$key => $before],
-                'after' => [$key => $today],
+                'before' => $logged(array_intersect_key($current, $changes)),
+                'after' => $logged($changes),
             ])
             ->log('updated');
 

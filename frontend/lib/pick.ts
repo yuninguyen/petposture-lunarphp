@@ -309,7 +309,7 @@ export function formatPickDate(isoDate: string): string {
  * checked. Without both, there is no price line at all.
  */
 export function pickPriceParts(pick: ProductPick): { label: string; amount: string; note: string } | null {
-    if (pick.referencePrice === null || pick.priceCheckedDate === null) return null;
+    if (pick.outOfStock || pick.referencePrice === null || pick.priceCheckedDate === null) return null;
 
     const name = retailerName(pick);
 
@@ -343,6 +343,8 @@ export interface PickPriceRow {
     key: string;
     name: string;
     logo: PickLogo | null;
+    /** Marked out of stock: the row says "Out of stock" where the price would be, and has no price. */
+    outOfStock: boolean;
     /** "$64.99", or null when there is no price (none entered, no date, or a store whose price cannot be compared). */
     price: string | null;
     cents: number | null;
@@ -359,8 +361,9 @@ export interface PickPriceRow {
     ariaLabel: string;
 }
 
-function priceRow(key: string, name: string, slug: string | null, logoUrl: string | null, price: number | null, checkedDate: string | null, url: string | null, track: Record<string, string>, ariaLabel: string): PickPriceRow {
-    const shown = price !== null && checkedDate !== null;
+function priceRow(key: string, name: string, slug: string | null, logoUrl: string | null, price: number | null, checkedDate: string | null, url: string | null, track: Record<string, string>, ariaLabel: string, outOfStock: boolean): PickPriceRow {
+    // An out-of-stock store shows no price even when one was sent, and its button is the one for a row with no price.
+    const shown = !outOfStock && price !== null && checkedDate !== null;
     const own = RETAILER_LOGOS[(slug ?? name).toLowerCase()];
 
     return {
@@ -368,6 +371,7 @@ function priceRow(key: string, name: string, slug: string | null, logoUrl: strin
         name,
         // The logo chosen in the admin wins; without one the site's own artwork for the store, then its name in text.
         logo: logoUrl ? { src: logoUrl, width: null, height: null } : own ?? null,
+        outOfStock,
         price: shown ? `$${price.toFixed(2)}` : null,
         cents: shown ? Math.round(price * 100) : null,
         checkedDate: shown ? checkedDate : null,
@@ -390,14 +394,14 @@ function priceRow(key: string, name: string, slug: string | null, logoUrl: strin
 export function pickPriceRows(pick: ProductPick, selected: PickVariant | null, hasVariantChoice: boolean, slug: string): PickPriceRow[] {
     const variantChoice: Record<string, string> = hasVariantChoice && selected ? { variant: String(selected.id) } : {};
     const rows = [
-        priceRow('first', retailerName(pick) ?? 'Retailer', pick.retailer, pick.retailerLogo ?? null, selected ? selected.referencePrice : pick.referencePrice, pick.priceCheckedDate, selected?.url ?? pick.url, { kind: 'pick', slug, ...variantChoice }, pickCtaLabel(pick)),
+        priceRow('first', retailerName(pick) ?? 'Retailer', pick.retailer, pick.retailerLogo ?? null, selected ? selected.referencePrice : pick.referencePrice, pick.priceCheckedDate, selected?.url ?? pick.url, { kind: 'pick', slug, ...variantChoice }, pickCtaLabel(pick), selected ? Boolean(selected.outOfStock) : Boolean(pick.outOfStock)),
     ];
 
     for (const merchant of pick.merchants ?? []) {
         const name = merchant.retailerName ?? (merchant.retailer ? humanizeSlug(merchant.retailer) : 'Retailer');
         const comparable = !hasVariantChoice;
 
-        rows.push(priceRow(`merchant-${merchant.id}`, name, merchant.retailer, merchant.retailerLogo ?? null, comparable ? merchant.price ?? null : null, comparable ? merchant.priceCheckedDate ?? null : null, merchant.url, { kind: 'pick', slug, merchant: String(merchant.id) }, pickMerchantCtaLabel(merchant)));
+        rows.push(priceRow(`merchant-${merchant.id}`, name, merchant.retailer, merchant.retailerLogo ?? null, comparable ? merchant.price ?? null : null, comparable ? merchant.priceCheckedDate ?? null : null, merchant.url, { kind: 'pick', slug, merchant: String(merchant.id) }, pickMerchantCtaLabel(merchant), Boolean(merchant.outOfStock)));
     }
 
     return rows;

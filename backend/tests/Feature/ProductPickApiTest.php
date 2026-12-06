@@ -176,8 +176,8 @@ class ProductPickApiTest extends TestCase
         $pick = $this->listed()['pick'];
 
         $this->assertSame([
-            ['id' => $camo->id, 'label' => 'Camo', 'options' => [['name' => 'Colour', 'value' => 'Camo']], 'referencePrice' => null, 'url' => self::CHEWY_URL],
-            ['id' => $black->id, 'label' => 'Black', 'options' => [['name' => 'Colour', 'value' => 'Black']], 'referencePrice' => null, 'url' => 'https://www.chewy.com/black/dp/2'],
+            ['id' => $camo->id, 'label' => 'Camo', 'options' => [['name' => 'Colour', 'value' => 'Camo']], 'referencePrice' => null, 'outOfStock' => false, 'url' => self::CHEWY_URL],
+            ['id' => $black->id, 'label' => 'Black', 'options' => [['name' => 'Colour', 'value' => 'Black']], 'referencePrice' => null, 'outOfStock' => false, 'url' => 'https://www.chewy.com/black/dp/2'],
         ], $pick['variants']);
         $this->assertStringNotContainsString('/go/', json_encode($pick));
     }
@@ -423,8 +423,8 @@ class ProductPickApiTest extends TestCase
 
         $this->assertSame(
             [
-                ['id' => $petsmart->id, 'retailer' => 'petsmart', 'retailerName' => 'PetSmart', 'retailerLogo' => null, 'url' => self::PETSMART_URL, 'price' => null, 'priceCheckedDate' => null],
-                ['id' => $amazon->id, 'retailer' => 'amazon', 'retailerName' => 'Amazon', 'retailerLogo' => null, 'url' => self::AMAZON_URL, 'price' => null, 'priceCheckedDate' => null],
+                ['id' => $petsmart->id, 'retailer' => 'petsmart', 'retailerName' => 'PetSmart', 'retailerLogo' => null, 'url' => self::PETSMART_URL, 'price' => null, 'priceCheckedDate' => null, 'outOfStock' => false],
+                ['id' => $amazon->id, 'retailer' => 'amazon', 'retailerName' => 'Amazon', 'retailerLogo' => null, 'url' => self::AMAZON_URL, 'price' => null, 'priceCheckedDate' => null, 'outOfStock' => false],
             ],
             $pick['merchants'],
         );
@@ -552,5 +552,59 @@ class ProductPickApiTest extends TestCase
         $this->pick(['external_url' => '']);
 
         $this->assertArrayHasKey('offers', $this->listed()['seo']);
+    }
+
+    public function test_an_out_of_stock_first_store_shows_no_price_but_keeps_its_link(): void
+    {
+        $this->chewy();
+        $this->pick(['price_checked_date' => '2026-12-05', 'out_of_stock_date' => '2026-12-05']);
+
+        $pick = $this->listed()['pick'];
+
+        $this->assertTrue($pick['outOfStock']);
+        $this->assertNull($pick['referencePrice']);
+        $this->assertNull($pick['priceCheckedDate']);
+        $this->assertSame(self::CHEWY_URL, $pick['url']);
+    }
+
+    public function test_an_out_of_stock_day_older_than_a_week_is_not_sent(): void
+    {
+        $this->chewy();
+        $this->pick(['price_checked_date' => '2026-12-05', 'out_of_stock_date' => '2026-11-20']);
+
+        $pick = $this->listed()['pick'];
+
+        $this->assertFalse($pick['outOfStock']);
+        $this->assertSame('49.96', (string) $pick['referencePrice']);
+    }
+
+    public function test_an_out_of_stock_store_has_no_price_and_other_stores_are_unchanged(): void
+    {
+        $this->chewy();
+        $product = $this->pick();
+        $petsmart = $this->store($product, 'petsmart', 'PetSmart', self::PETSMART_URL, ['price' => '40.99', 'price_checked_date' => '2026-12-05', 'out_of_stock_date' => '2026-12-05']);
+        $this->store($product, 'amazon', 'Amazon', self::AMAZON_URL, ['out_of_stock_date' => '2026-12-05']);
+
+        $merchants = $this->listed()['pick']['merchants'];
+
+        $this->assertSame($petsmart->id, $merchants[0]['id']);
+        $this->assertSame([true, true], [$merchants[0]['outOfStock'], $merchants[1]['outOfStock']]);
+        $this->assertSame([null, null], [$merchants[0]['price'], $merchants[1]['price']]);
+        $this->assertSame(self::PETSMART_URL, $merchants[0]['url']);
+        $this->assertSame(self::AMAZON_URL, $merchants[1]['url']);
+    }
+
+    public function test_a_variant_without_its_own_link_follows_an_out_of_stock_first_store(): void
+    {
+        $this->chewy();
+        $product = $this->pick(['price_checked_date' => '2026-12-05', 'out_of_stock_date' => '2026-12-05']);
+        [$camo, $black] = $this->colourVariants($product, [], ['reference_price' => '49.95', 'external_url' => 'https://www.chewy.com/black/dp/2']);
+
+        $pick = $this->listed()['pick'];
+
+        $this->assertSame([
+            ['id' => $camo->id, 'label' => 'Camo', 'options' => [['name' => 'Colour', 'value' => 'Camo']], 'referencePrice' => null, 'outOfStock' => true, 'url' => self::CHEWY_URL],
+            ['id' => $black->id, 'label' => 'Black', 'options' => [['name' => 'Colour', 'value' => 'Black']], 'referencePrice' => 49.95, 'outOfStock' => false, 'url' => 'https://www.chewy.com/black/dp/2'],
+        ], $pick['variants']);
     }
 }

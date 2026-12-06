@@ -646,3 +646,38 @@ describe('humanizeSlug', () => {
         expect(humanizeSlug('pug')).toBe('Pug');
     });
 });
+
+describe('an out-of-stock store', () => {
+    const petsmartRow = { id: 1, retailer: 'petsmart', retailerName: 'PetSmart', url: 'https://retailer.example/x?retailer=second', price: 40.99, priceCheckedDate: '2026-11-21' };
+
+    it('shows no price for the first store, keeps its link, and labels its button "View"', () => {
+        const [first] = pickPriceRows(pick({ outOfStock: true }), null, false, 'bowl');
+
+        expect(first).toMatchObject({ key: 'first', outOfStock: true, price: null, checked: null, cents: null, buttonLabel: 'View', url: 'https://retailer.example/necoichi-bowl' });
+    });
+
+    it('shows no price for another store that is out of stock, and leaves the others as they were', () => {
+        const [, petsmart, amazon] = pickPriceRows(pick({ merchants: [{ ...petsmartRow, outOfStock: true }, { id: 2, retailer: 'amazon', retailerName: 'Amazon', url: 'https://retailer.example/amazon', price: 39, priceCheckedDate: '2026-11-21' }] }), null, false, 'bowl');
+
+        expect(petsmart).toMatchObject({ outOfStock: true, price: null, buttonLabel: 'View', url: 'https://retailer.example/x?retailer=second' });
+        expect(amazon).toMatchObject({ outOfStock: false, price: '$39.00', buttonLabel: 'Buy' });
+    });
+
+    it('is not compared: it is not the lower price, and a price of the first store is not used for it', () => {
+        const rows = pickPriceRows(pick({ outOfStock: true, merchants: [petsmartRow] }), null, false, 'bowl');
+
+        expect(pickLowerPrice(rows)).toEqual({});
+        expect(pickLowerPrice(pickPriceRows(pick({ merchants: [petsmartRow] }), null, false, 'bowl'))).toEqual({ 'merchant-1': '$8.97' });
+    });
+
+    it('follows the chosen variant, and a variant that is out of stock shows no price', () => {
+        const variant = { id: 1, label: 'Camo', options: [{ name: 'Colour', value: 'Camo' }], referencePrice: null, outOfStock: true, url: 'https://retailer.example/bowl?variant=1' };
+
+        expect(pickPriceRows(pick(), variant, true, 'bowl')[0]).toMatchObject({ outOfStock: true, price: null, buttonLabel: 'View' });
+    });
+
+    it('is never a card price', () => {
+        expect(pickPriceParts(pick({ outOfStock: true }))).toBeNull();
+        expect(pickCardPrice(pick({ outOfStock: true }))).toBeNull();
+    });
+});

@@ -301,3 +301,14 @@ describe('Pick buy links: the label of a row without a price', () => {
         expect(withPrice).not.toContain('>View<');
     });
 });
+
+describe('Pick buy box for an out-of-stock store', () => {
+    it('says "Out of stock" where the price would be, with no price and the same "View" button', () => {
+        const html = renderToStaticMarkup(<PickVariantProvider><PickBuyBox slug="balance-harness" pick={{ ...pick, referencePrice: null, outOfStock: true }} /></PickVariantProvider>);
+
+        expect(html).toContain('Out of stock');
+        expect(html).not.toContain('$45.95');
+        expect(html).toContain('>View<');
+        expect(html).toContain('https://retailer.example/balance-harness');
+    });
+});

@@ -8,6 +8,11 @@ import type { ProductFormValues } from './ProductSchema';
 
 export const MAX_OTHER_MERCHANTS = 10;
 
+/** Today's date (UTC) as YYYY-MM-DD: the day a store is marked out of stock. */
+export function utcToday(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
 const field = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm';
 
 function Logo({ network }: { network: MerchantOption | null | undefined }) {
@@ -18,6 +23,24 @@ function Logo({ network }: { network: MerchantOption | null | undefined }) {
 
 function Message({ text }: { text?: unknown }) {
   return typeof text === 'string' && text !== '' ? <p className="mt-1 text-xs text-red-600">{text}</p> : null;
+}
+
+/**
+ * A store marked out of stock on a day. Ticking sets today (UTC) and unticking clears it; a stored day stays as it is
+ * while the box stays ticked, so saving does not move it.
+ */
+function OutOfStockField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+  const { t } = useTranslation();
+
+  return (
+    <label className="flex items-start gap-3 text-sm text-slate-700">
+      <input type="checkbox" checked={value !== ''} onChange={(event) => onChange(event.target.checked ? utcToday() : '')} className="mt-1 rounded border-slate-300 text-primary focus:ring-primary" />
+      <span>
+        <span className="block font-medium text-slate-700">{t('products.merchants.out_of_stock')}</span>
+        <span className="block text-xs text-slate-500">{t('products.merchants.out_of_stock_help')}</span>
+      </span>
+    </label>
+  );
 }
 
 /**
@@ -117,6 +140,7 @@ export function PickMerchantsEditor({ control, register, setValue, errors }: { c
           priceError={errors?.attributes?.reference_price?.message}
           dateError={errors?.attributes?.price_checked_date?.message}
         />
+        <OutOfStockField value={String(attributes.out_of_stock_date ?? '')} onChange={(date) => setValue('attributes.out_of_stock_date', date, { shouldDirty: true })} />
       </div>
 
       {fields.map((item, index) => {
@@ -163,12 +187,13 @@ export function PickMerchantsEditor({ control, register, setValue, errors }: { c
               priceError={rowErrors?.price?.message}
               dateError={rowErrors?.price_checked_date?.message}
             />
+            <OutOfStockField value={row?.out_of_stock_date ?? ''} onChange={(date) => setValue(`merchants.${index}.out_of_stock_date`, date, { shouldDirty: true })} />
           </div>
         );
       })}
 
       {options.isError && <p className="text-sm text-red-600">{t('products.merchants.load_failed')}</p>}
-      <Button type="button" variant="secondary" disabled={fields.length >= MAX_OTHER_MERCHANTS} onClick={() => append({ id: null, affiliate_network_id: null, url: '', price: '', price_checked_date: '' })}>
+      <Button type="button" variant="secondary" disabled={fields.length >= MAX_OTHER_MERCHANTS} onClick={() => append({ id: null, affiliate_network_id: null, url: '', price: '', price_checked_date: '', out_of_stock_date: '' })}>
         + {t('products.merchants.add')}
       </Button>
     </Card>

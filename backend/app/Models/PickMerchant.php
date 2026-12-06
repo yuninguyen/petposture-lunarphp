@@ -18,12 +18,14 @@ class PickMerchant extends Model
         'url',
         'price',
         'price_checked_date',
+        'out_of_stock_date',
     ];
 
     protected $casts = [
         'position' => 'integer',
         'price' => 'decimal:2',
         'price_checked_date' => 'date:Y-m-d',
+        'out_of_stock_date' => 'date:Y-m-d',
     ];
 
     public function network(): BelongsTo
