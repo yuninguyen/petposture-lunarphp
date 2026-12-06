@@ -120,14 +120,14 @@ export function PriceChecksPage() {
                     ? <a href={row.store_url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">{row.store_name ?? row.store_url}</a>
                     : row.store_name}
                 </td>
-                <td className="px-4 py-3 tabular-nums">
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                   {row.price ?? <span className="text-slate-400">{t('products.price_checks.no_price')}</span>}
                   {row.out_of_stock_date && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${isPriceCheckStale(row.out_of_stock_date) ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
                     {t('products.price_checks.out_of_stock_since', { date: row.out_of_stock_date })}
                     {isPriceCheckStale(row.out_of_stock_date) && ` · ${t('products.price_checks.out_of_stock_expired')}`}
                   </span>}
                 </td>
-                <td className="px-4 py-3">
+                <td className="whitespace-nowrap px-4 py-3">
                   <span className={stale ? 'font-medium text-red-700' : 'text-slate-700'}>{row.price_checked_date ?? t('products.price_checks.no_date')}</span>
                   {stale && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{row.price_checked_date ? t('products.price_checks.stale', { days: PRICE_STALE_DAYS }) : t('products.price_checks.missing')}</span>}
                 </td>
