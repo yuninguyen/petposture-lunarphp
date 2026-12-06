@@ -279,8 +279,10 @@ class ProductResource extends JsonResource
         $retailer = $this->firstRetailerSlug();
         $network = $retailer !== '' ? AffiliateNetwork::where('slug', $retailer)->first() : null;
         $checkedDate = $this->resolveCheckedDate();
-        $price = $this->resolveReferencePrice($checkedDate);
-        $pickVariants = $this->resolvePickVariants($checkedDate, $variants);
+        // An out-of-stock store has no price on the page, and its price is not used anywhere else either.
+        $outOfStock = AffiliatePriceVisibility::outOfStockShown($this->resolveCheckedDate('out_of_stock_date'));
+        $price = $outOfStock ? null : $this->resolveReferencePrice($checkedDate);
+        $pickVariants = $this->resolvePickVariants($checkedDate, $variants, $outOfStock);
         $anyPrice = $price !== null || collect($pickVariants)->contains(fn (array $variant): bool => $variant['referencePrice'] !== null);
 
         return [
@@ -290,6 +292,7 @@ class ProductResource extends JsonResource
             'url' => $this->visitorUrl($url),
             'merchants' => $this->resolveMerchants(),
             'referencePrice' => $price,
+            'outOfStock' => $outOfStock,
             'variants' => $pickVariants,
             'priceCheckedDate' => $anyPrice ? $checkedDate : null,
             'bestForBreeds' => $this->resolveTagList('best_for_breeds'),
@@ -312,10 +315,11 @@ class ProductResource extends JsonResource
     {
         return PickMerchants::of($this->resource)->map(function (PickMerchant $merchant): array {
             $url = RetailerUrl::web($merchant->url);
+            $outOfStock = AffiliatePriceVisibility::outOfStockShown($merchant->out_of_stock_date?->format('Y-m-d'));
             $entered = $merchant->price_checked_date !== null && $merchant->price !== null
                 ? round((float) $merchant->price, 2)
                 : null;
-            $price = $this->visitorAmount($entered, $merchant->network->slug, $url, $merchant->price_checked_date?->format('Y-m-d'));
+            $price = $outOfStock ? null : $this->visitorAmount($entered, $merchant->network->slug, $url, $merchant->price_checked_date?->format('Y-m-d'));
 
             return [
                 'id' => $merchant->id,
@@ -325,6 +329,7 @@ class ProductResource extends JsonResource
                 'url' => $this->visitorUrl($url),
                 'price' => $price,
                 'priceCheckedDate' => $price === null ? null : $merchant->price_checked_date->format('Y-m-d'),
+                'outOfStock' => $outOfStock,
             ];
         })->all();
     }
@@ -395,9 +400,10 @@ class ProductResource extends JsonResource
      * (for example Colour: Camo). Empty unless there are at least two, so a single-variant Pick shows no
      * selector. A variant's own reference price wins; without one it uses the product's, and both only where
      * AffiliatePriceVisibility allows it. Each variant's button links to its own retailer page, or to the product's
-     * when the variant has none.
+     * when the variant has none. The first store's out-of-stock flag applies to the variants that have no link of their
+     * own (they are that store), and then their price is not sent, nor is the product's price used for them.
      */
-    private function resolvePickVariants(?string $checkedDate, Collection $allVariants): array
+    private function resolvePickVariants(?string $checkedDate, Collection $allVariants, bool $mainOutOfStock): array
     {
         $variants = $allVariants
             ->filter(fn ($variant) => $variant->relationLoaded('values') && $variant->values->isNotEmpty())
@@ -408,8 +414,10 @@ class ProductResource extends JsonResource
             return [];
         }
 
-        return $variants->map(function ($variant) use ($checkedDate): array {
+        return $variants->map(function ($variant) use ($checkedDate, $mainOutOfStock): array {
             [$retailer, $destination] = $this->variantDestination($variant);
+            $outOfStock = $mainOutOfStock && RetailerUrl::web($variant->translateAttribute('external_url')) === null;
+            $productPrice = $mainOutOfStock ? null : $this->numericPrice($this->translateAttribute('reference_price'));
 
             $options = $variant->values->map(fn ($value): array => [
                 'name' => $value->relationLoaded('option') ? $value->option->translate('name') : null,
@@ -420,14 +428,15 @@ class ProductResource extends JsonResource
                 'id' => (int) $variant->id,
                 'label' => collect($options)->pluck('value')->implode(', '),
                 'options' => $options,
-                'referencePrice' => $checkedDate === null
+                'referencePrice' => $checkedDate === null || $outOfStock
                     ? null
                     : $this->visitorAmount(
-                        $this->numericPrice($variant->translateAttribute('reference_price')) ?? $this->numericPrice($this->translateAttribute('reference_price')),
+                        $this->numericPrice($variant->translateAttribute('reference_price')) ?? $productPrice,
                         $retailer,
                         $destination,
                         $checkedDate,
                     ),
+                'outOfStock' => $outOfStock,
                 'url' => $this->visitorUrl($destination),
             ];
         })->all();

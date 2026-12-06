@@ -85,6 +85,8 @@ export interface PickVariant {
     referencePrice: number | null;
     /** The retailer's link for this variant (the product's when the variant has none). */
     url: string | null;
+    /** The first store is out of stock and this variant is that store: no price is shown for it. */
+    outOfStock?: boolean;
 }
 
 /** A store after the first one that a Pick can be bought from. Its button links straight to `url`. */
@@ -98,6 +100,8 @@ export interface PickMerchant {
     /** This store's own price and the date it was checked; only both together, and null while the API sends none. */
     price?: number | null;
     priceCheckedDate?: string | null;
+    /** Marked out of stock (within the freshness window): the page shows "Out of stock" and no price. */
+    outOfStock?: boolean;
 }
 
 export interface ProductPick {
@@ -112,6 +116,8 @@ export interface ProductPick {
     merchants?: PickMerchant[];
     referencePrice: number | null;
     priceCheckedDate: string | null;
+    /** The first store is marked out of stock: its price is not sent, and its row says "Out of stock". */
+    outOfStock?: boolean;
     bestForBreeds: string[];
     /** Free-text "best for" notes ("Small, split meals"), shown next to the breed links. */
     bestForNotes: string[];

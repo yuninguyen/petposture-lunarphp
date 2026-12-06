@@ -87,8 +87,8 @@ function PriceRow({ row, save }: { row: PickPriceRow; save?: string }) {
             {/* On a phone this cell draws nothing of its own ("contents"), so the price and the saving line can sit in the
                 grid of the row: the price on the first line, the saving on the second, right-aligned under the button. */}
             <div role="cell" className="relative min-w-0 max-[560px]:contents">
-                <span className={`block whitespace-nowrap text-[1.25rem] font-bold leading-[1.1] text-primary max-[560px]:col-start-2 max-[560px]:row-start-1 max-[560px]:mr-[40px] max-[441px]:mr-[12px] min-[412px]:max-[441px]:mr-[28px] max-[560px]:justify-self-end max-[361px]:col-span-2 max-[361px]:col-start-1 ${(row.cents ?? 0) >= 100000 ? 'max-[441px]:text-[1.05rem]' : ''}`}>
-                    {row.price}
+                <span className={`block whitespace-nowrap font-bold leading-[1.1] text-primary max-[560px]:col-start-2 max-[560px]:row-start-1 max-[560px]:mr-[40px] max-[441px]:mr-[12px] min-[412px]:max-[441px]:mr-[28px] max-[560px]:justify-self-end max-[361px]:col-span-2 max-[361px]:col-start-1 ${row.outOfStock ? 'text-[0.95rem] text-[#7a8894]' : 'text-[1.25rem]'} ${(row.cents ?? 0) >= 100000 ? 'max-[441px]:text-[1.05rem]' : ''}`}>
+                    {row.outOfStock ? 'Out of stock' : row.price}
                 </span>
                 {save && (
                     <span className="absolute left-0 top-[calc(100%+6px)] whitespace-nowrap text-[0.78rem] font-bold leading-[1.3] text-[#2e7d4f] max-[560px]:static max-[560px]:col-span-3 max-[560px]:col-start-1 max-[560px]:row-start-3 max-[560px]:justify-self-start max-[560px]:pl-[12px] max-[361px]:col-span-2 max-[361px]:col-start-1">
@@ -164,7 +164,7 @@ export function PickBuyBox({ pick, slug }: { pick: ProductPick; slug: string }) 
             {/* One row per store, the first store above the second. A store's price is its own, with the date it was
                 checked; the second store's button links to its own store and does not follow the variant choice. */}
             <div role="table" aria-label="Where to buy" className={`mt-[14px] max-[560px]:mt-[2px] grid ${TABLE_COLUMNS} gap-x-3`}>
-                {rows.some((row) => row.price) && (
+                {rows.some((row) => row.price || row.outOfStock) && (
                     <div role="row" className="col-span-full grid grid-cols-subgrid items-center gap-x-3 border-y border-[#eee7dc] px-[2px] py-2 text-[0.68rem] font-bold uppercase tracking-[0.11em] text-[#8b98a1] max-[560px]:hidden">
                         <span role="columnheader" className="pl-[12px]">Merchant</span>
                         <span role="columnheader">Price</span>

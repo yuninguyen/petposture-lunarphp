@@ -86,3 +86,14 @@ describe('variantFieldsFor', () => {
     expect(handles(variantFieldsFor(all, true))).toEqual(['variant_note', 'external_url']);
   });
 });
+
+describe('out of stock date field', () => {
+  const definition = (handle: string) => ({ handle, label: handle, type: 'text', section: null, system: false, required: false, value: '' }) as any;
+
+  it('is a Pick field that a Shop product does not show, and the Merchants box edits instead', () => {
+    const all = [definition('name'), definition('out_of_stock_date'), definition('external_url')];
+
+    expect(productFieldsFor(all, false).map((item) => item.handle)).toEqual(['name']);
+    expect(withoutMerchantFields(productFieldsFor(all, true)).map((item) => item.handle)).toEqual(['name']);
+  });
+});

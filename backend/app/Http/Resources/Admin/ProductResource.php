@@ -108,6 +108,7 @@ class ProductResource extends JsonResource
                     'url' => $merchant->url,
                     'price' => $merchant->price === null ? '' : (string) $merchant->price,
                     'price_checked_date' => $merchant->price_checked_date?->format('Y-m-d') ?? '',
+                    'out_of_stock_date' => $merchant->out_of_stock_date?->format('Y-m-d') ?? '',
                 ])->values()->all(),
             // Read-only: the live posts that mention this Pick. The link is edited on the post, never here.
             'mentioned_in' => PostPickLinks::postsOf($this->resource)

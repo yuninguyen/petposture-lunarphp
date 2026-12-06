@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\AffiliateNetwork;
+use App\Support\AffiliatePriceVisibility;
 use App\Support\PickKind;
 use App\Support\RetailerUrl;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,6 +46,7 @@ class UpdateProductRequest extends FormRequest
             'merchants.*.url' => ['required', 'string', 'max:2048'],
             'merchants.*.price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'merchants.*.price_checked_date' => ['nullable', 'date_format:Y-m-d'],
+            'merchants.*.out_of_stock_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.$this->latestOutOfStockDay()],
             'seo' => ['sometimes', 'array'],
             'seo.title' => ['nullable', 'string', 'max:60'],
             'seo.description' => ['nullable', 'string', 'max:160'],
@@ -70,8 +72,37 @@ class UpdateProductRequest extends FormRequest
             }
 
             $this->validateRetailerLink($validator);
+            $this->validateOutOfStockDate($validator);
             $this->validateMerchants($validator);
         });
+    }
+
+    /** The latest day an out-of-stock date may name: today (UTC) plus the same tolerance the price dates get. */
+    private function latestOutOfStockDay(): string
+    {
+        return now('UTC')->addDays(AffiliatePriceVisibility::FUTURE_TOLERANCE_DAYS)->toDateString();
+    }
+
+    /**
+     * The first store's out-of-stock day: empty, or a real day not in the future. It is checked here, not in rules():
+     * a rule on "attributes.*" would make validated() drop every attribute that has no rule of its own.
+     */
+    private function validateOutOfStockDate($validator): void
+    {
+        $attributes = $this->input('attributes');
+
+        if (! is_array($attributes) || ($attributes['out_of_stock_date'] ?? '') === '') {
+            return;
+        }
+
+        $check = validator(
+            ['date' => $attributes['out_of_stock_date']],
+            ['date' => ['date_format:Y-m-d', 'before_or_equal:'.$this->latestOutOfStockDay()]],
+        );
+
+        if ($check->fails()) {
+            $validator->errors()->add('attributes.out_of_stock_date', 'The out of stock date must be a past date or today, as YYYY-MM-DD.');
+        }
     }
 
     /**

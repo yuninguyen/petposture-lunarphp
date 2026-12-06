@@ -22,7 +22,8 @@ use Tests\TestCase;
 
 /**
  * A price's checked date is filled in with today (UTC) when the price changes and the person did not type a date
- * of their own, and the price-check list lets the admin mark a store checked without touching its price.
+ * of their own, and the price-check list lets the admin mark a store checked without touching its price. A store
+ * can also be marked out of stock for a day, which the editor saves and the price-check list sets.
  */
 class PriceCheckedDateTest extends TestCase
 {
@@ -47,7 +48,7 @@ class PriceCheckedDateTest extends TestCase
             'position' => 1,
         ]);
         $this->type = ProductType::query()->create(['name' => 'Pick type']);
-        $handles = ['name', 'external_url', 'affiliate_network_slug', 'reference_price', 'price_checked_date'];
+        $handles = ['name', 'external_url', 'affiliate_network_slug', 'reference_price', 'price_checked_date', 'out_of_stock_date'];
         $ids = [];
         foreach ($handles as $position => $handle) {
             $ids[] = Attribute::query()->create([
@@ -356,5 +357,118 @@ class PriceCheckedDateTest extends TestCase
         Sanctum::actingAs($manager);
         $this->getJson('/api/admin/products/price-checks')->assertOk();
         $this->postJson('/api/admin/products/price-checks', ['items' => []])->assertUnprocessable();
+    }
+
+    public function test_the_editor_saves_the_out_of_stock_day_of_the_first_store_and_a_request_without_it_keeps_it(): void
+    {
+        $this->admin();
+        $product = $this->pick('Pick', ['reference_price' => new Text('49.90'), 'out_of_stock_date' => new Text('2026-12-01')]);
+
+        $this->save($product, ['out_of_stock_date' => '2026-12-01'])->assertOk();
+        $this->assertSame('2026-12-01', $this->stored($product, 'out_of_stock_date'));
+
+        $this->save($product, ['reference_price' => '49.90'])->assertOk();
+        $this->assertSame('2026-12-01', $this->stored($product, 'out_of_stock_date'));
+
+        $this->save($product, ['out_of_stock_date' => ''])->assertOk();
+        $this->assertNull($this->stored($product, 'out_of_stock_date'));
+    }
+
+    public function test_an_out_of_stock_day_in_the_future_beyond_the_price_tolerance_is_refused(): void
+    {
+        $this->admin();
+        $product = $this->pick('Pick');
+
+        $this->save($product, ['out_of_stock_date' => '2026-12-07'])->assertOk();
+        $this->save($product, ['out_of_stock_date' => '2026-12-08'])->assertUnprocessable();
+        $this->save($product, ['out_of_stock_date' => 'not a date'])->assertUnprocessable();
+    }
+
+    public function test_the_editor_saves_the_out_of_stock_day_of_another_store_and_leaves_it_alone_when_not_sent(): void
+    {
+        $this->admin();
+        $petsmart = $this->network('petsmart', 'PetSmart');
+        $product = $this->pick('Pick');
+        $row = $this->merchantRow($product, $petsmart, '40.00', '2026-11-20');
+
+        $this->save($product, [], ['merchants' => [[
+            'id' => $row->id, 'affiliate_network_id' => $petsmart->id, 'url' => 'https://www.petsmart.com/dog/x.html', 'price' => '40.00', 'price_checked_date' => '2026-11-20', 'out_of_stock_date' => '2026-12-06',
+        ]]])->assertOk();
+        $this->assertSame('2026-12-06', $row->refresh()->out_of_stock_date?->format('Y-m-d'));
+
+        $this->save($product, [], ['merchants' => [[
+            'id' => $row->id, 'affiliate_network_id' => $petsmart->id, 'url' => 'https://www.petsmart.com/dog/x.html', 'price' => '40.00', 'price_checked_date' => '2026-11-20',
+        ]]])->assertOk();
+        $this->assertSame('2026-12-06', $row->refresh()->out_of_stock_date?->format('Y-m-d'));
+
+        $this->save($product, [], ['merchants' => [[
+            'id' => $row->id, 'affiliate_network_id' => $petsmart->id, 'url' => 'https://www.petsmart.com/dog/x.html', 'price' => '40.00', 'price_checked_date' => '2026-11-20', 'out_of_stock_date' => '',
+        ]]])->assertOk();
+        $this->assertNull($row->refresh()->out_of_stock_date);
+    }
+
+    public function test_the_price_check_list_has_a_store_marked_out_of_stock_even_without_a_price(): void
+    {
+        $this->admin();
+        $petsmart = $this->network('petsmart', 'PetSmart');
+        $amazon = $this->network('amazon', 'Amazon');
+        $product = $this->pick('Pick', ['out_of_stock_date' => new Text('2026-12-01')]);
+        $store = $this->merchantRow($product, $petsmart, null, null);
+        $store->update(['out_of_stock_date' => '2026-12-02']);
+        $this->merchantRow($product, $amazon, null, null)->update(['out_of_stock_date' => '2026-12-02']);
+
+        $rows = $this->getJson('/api/admin/products/price-checks')->assertOk()->json('data');
+
+        $this->assertSame(
+            [[$product->id, null, null, '2026-12-01'], [$product->id, $store->id, null, '2026-12-02']],
+            array_map(fn (array $row): array => [$row['product_id'], $row['merchant_id'], $row['price'], $row['out_of_stock_date']], $rows),
+        );
+    }
+
+    public function test_marking_stores_out_of_stock_sets_today_and_changes_nothing_else(): void
+    {
+        $this->admin();
+        $petsmart = $this->network('petsmart', 'PetSmart');
+        $amazon = $this->network('amazon', 'Amazon');
+        $product = $this->pick('Pick', ['reference_price' => new Text('49.90'), 'price_checked_date' => new Text('2026-11-01')]);
+        $store = $this->merchantRow($product, $petsmart, null, null);
+        $amazonStore = $this->merchantRow($product, $amazon, '39.00', null);
+
+        $response = $this->postJson('/api/admin/products/price-checks', ['status' => 'out_of_stock', 'items' => [
+            ['product_id' => $product->id, 'merchant_id' => null, 'price' => '49.90'],
+            ['product_id' => $product->id, 'merchant_id' => $store->id, 'price' => null],
+            ['product_id' => $product->id, 'merchant_id' => $amazonStore->id, 'price' => '39.00'],
+        ]])->assertOk();
+
+        $response->assertJsonPath('stamped', 2)->assertJsonPath('skipped.0.reason', 'amazon');
+        $this->assertSame('2026-12-06', $this->stored($product, 'out_of_stock_date'));
+        $this->assertSame('2026-11-01', $this->stored($product, 'price_checked_date'));
+        $this->assertSame('49.90', $this->stored($product, 'reference_price'));
+        $this->assertSame('2026-12-06', $store->refresh()->out_of_stock_date?->format('Y-m-d'));
+        $this->assertNull($store->price_checked_date);
+        $this->assertNull($amazonStore->refresh()->out_of_stock_date);
+    }
+
+    public function test_a_checked_price_clears_the_out_of_stock_day(): void
+    {
+        $this->admin();
+        $product = $this->pick('Pick', ['reference_price' => new Text('49.90'), 'price_checked_date' => new Text('2026-11-01'), 'out_of_stock_date' => new Text('2026-12-01')]);
+
+        $this->postJson('/api/admin/products/price-checks', ['items' => [
+            ['product_id' => $product->id, 'merchant_id' => null, 'price' => '49.90'],
+        ]])->assertOk()->assertJsonPath('stamped', 1);
+
+        $this->assertSame('2026-12-06', $this->stored($product, 'price_checked_date'));
+        $this->assertNull($this->stored($product, 'out_of_stock_date'));
+    }
+
+    public function test_a_price_check_without_a_price_is_still_refused_and_an_out_of_stock_mark_needs_none(): void
+    {
+        $this->admin();
+        $product = $this->pick('Pick', ['reference_price' => new Text('49.90')]);
+
+        $this->postJson('/api/admin/products/price-checks', ['items' => [['product_id' => $product->id, 'merchant_id' => null]]])->assertUnprocessable();
+        $this->postJson('/api/admin/products/price-checks', ['status' => 'maybe', 'items' => [['product_id' => $product->id, 'merchant_id' => null]]])->assertUnprocessable();
+        $this->postJson('/api/admin/products/price-checks', ['status' => 'out_of_stock', 'items' => [['product_id' => $product->id, 'merchant_id' => null]]])->assertOk()->assertJsonPath('stamped', 1);
     }
 }

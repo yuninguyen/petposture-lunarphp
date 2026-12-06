@@ -22,7 +22,7 @@ export interface AttributeDefinition {
 }
 export interface ProductMedia { id: string; url: string; source: 'spatie' | 'curator'; alt: string }
 /** A store after the first one on a Pick (the first is in the product's own attributes). Price and date are text, as typed. */
-export interface ProductMerchant { id: number; affiliate_network_id: number; url: string; price: string; price_checked_date: string }
+export interface ProductMerchant { id: number; affiliate_network_id: number; url: string; price: string; price_checked_date: string; out_of_stock_date: string }
 export interface ProductSeo { title: string; description: string; keyphrase: string; og_title: string; og_description: string; og_image: string | null; canonical_url: string; is_indexable: boolean; is_followable: boolean }
 export interface Currency { id: number; code: string; decimal_places: number; factor: number }
 export interface TaxClass { id: number; name: string }
@@ -56,7 +56,7 @@ export type ProductKind = 'pick' | 'shop';
 export interface ProductsPage { data: ProductSummary[]; meta: { current_page: number; last_page: number; per_page: number; total: number } }
 export interface ProductFilters { search?: string; status?: ProductStatus | ''; brand_id?: number | ''; product_type_id?: number | ''; kind?: ProductKind | ''; page?: number; per_page?: number }
 export interface CreateProductPayload { name: string; product_type_id: number; sku: string; base_price: string; kind?: ProductKind; external_url?: string }
-export interface UpdateProductPayload { slug: string; status: ProductStatus; brand_id: number | null; attributes: AttributeValues; collections: number[]; media: Array<{ id: number; source: ProductMedia['source']; alt: string }>; merchants?: Array<{ id: number | null; affiliate_network_id: number; url: string; price: string; price_checked_date: string }>; seo: ProductSeo }
+export interface UpdateProductPayload { slug: string; status: ProductStatus; brand_id: number | null; attributes: AttributeValues; collections: number[]; media: Array<{ id: number; source: ProductMedia['source']; alt: string }>; merchants?: Array<{ id: number | null; affiliate_network_id: number; url: string; price: string; price_checked_date: string; out_of_stock_date: string }>; seo: ProductSeo }
 export interface UpdateVariantPayload {
   sku: string; gtin: string | null; mpn: string | null; ean: string | null; stock: number; cost: string | null; backorder: number;
   purchasable: ProductVariant['purchasable']; unit_quantity: number; quantity_increment: number; min_quantity: number;
@@ -97,11 +97,14 @@ export async function bulkUpdateProductStatus(ids: number[], status: ProductStat
 export async function deleteProduct(id: number): Promise<void> { await fetchJson(`/admin/products/${id}`, { method: 'DELETE' }); }
 
 /** One store of a Pick that has a price typed in (not Amazon). merchant_id is null for the Pick's own store. */
-export interface PriceCheckRow { product_id: number; merchant_id: number | null; product_name: string; status: ProductStatus; store_name: string | null; store_url: string | null; price: string; price_checked_date: string | null }
-export interface PriceCheckItem { product_id: number; merchant_id: number | null; price: string }
+/** A row has a price, or is marked out of stock (then the price may be null). */
+export interface PriceCheckRow { product_id: number; merchant_id: number | null; product_name: string; status: ProductStatus; store_name: string | null; store_url: string | null; price: string | null; price_checked_date: string | null; out_of_stock_date: string | null }
+export interface PriceCheckItem { product_id: number; merchant_id: number | null; price: string | null }
+/** "checked": the price was seen unchanged today. "out_of_stock": the store was seen out of stock today. */
+export type PriceCheckStatus = 'checked' | 'out_of_stock';
 export interface PriceCheckResult { stamped: number; skipped: Array<{ product_id: number; merchant_id: number | null; reason: string }> }
 export async function fetchPriceChecks(): Promise<PriceCheckRow[]> { return unwrap(await fetchJson<PriceCheckRow[] | { data: PriceCheckRow[] }>('/admin/products/price-checks')); }
-export async function markPriceChecked(items: PriceCheckItem[]): Promise<PriceCheckResult> { return fetchJson<PriceCheckResult>('/admin/products/price-checks', { method: 'POST', body: { items } }); }
+export async function markPriceChecked(items: PriceCheckItem[], status: PriceCheckStatus = 'checked'): Promise<PriceCheckResult> { return fetchJson<PriceCheckResult>('/admin/products/price-checks', { method: 'POST', body: { items, status } }); }
 
 function flattenNodes(nodes: CollectionNode[], parents: string[] = []): CollectionOption[] {
   return nodes.flatMap((node) => {
@@ -138,7 +141,7 @@ export function useDeleteProductAssociation() { const qc = useQueryClient(); ret
 export function useBulkDeleteProducts() { const qc = useQueryClient(); return useMutation({ mutationFn: bulkDeleteProducts, onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }) }); }
 export function useBulkUpdateProductStatus() { const qc = useQueryClient(); return useMutation({ mutationFn: ({ ids, status }: { ids: number[]; status: ProductStatus }) => bulkUpdateProductStatus(ids, status), onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }) }); }
 export function usePriceChecks() { return useQuery({ queryKey: ['price-checks'], queryFn: fetchPriceChecks }); }
-export function useMarkPriceChecked() { const qc = useQueryClient(); return useMutation({ mutationFn: markPriceChecked, onSuccess: () => qc.invalidateQueries({ queryKey: ['price-checks'] }) }); }
+export function useMarkPriceChecked() { const qc = useQueryClient(); return useMutation({ mutationFn: ({ items, status }: { items: PriceCheckItem[]; status: PriceCheckStatus }) => markPriceChecked(items, status), onSuccess: () => qc.invalidateQueries({ queryKey: ['price-checks'] }) }); }
 export interface ProductImportRow { row: number; name: string; variant: string; price: string; brand: string; status: 'create' | 'skipped_duplicate' | 'error'; reasons: string[]; warnings: string[]; photos: { slot: number; source: 'library' | 'url'; label: string; alt: string }[] }
 export interface ProductImportPreview { summary: { create: number; skipped_duplicate: number; error: number }; rows: ProductImportRow[] }
 export interface ProductImportResult {

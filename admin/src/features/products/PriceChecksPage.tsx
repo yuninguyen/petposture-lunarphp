@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
-import { useMarkPriceChecked, usePriceChecks, type PriceCheckRow, type PriceCheckResult } from './api';
+import { useMarkPriceChecked, usePriceChecks, type PriceCheckResult, type PriceCheckRow, type PriceCheckStatus } from './api';
 
 /** The storefront stops showing a price this many days after its checked date. */
 export const PRICE_STALE_DAYS = 7;
@@ -17,7 +17,7 @@ export function isPriceCheckStale(date: string | null, now: Date = new Date()): 
 
 const storeKey = (productId: number, merchantId: number | null) => `${productId}:${merchantId ?? 'main'}`;
 
-interface CheckOutcome { stamped: number; skipped: Array<{ name: string; reason: string }> }
+interface CheckOutcome { status: PriceCheckStatus; stamped: number; skipped: Array<{ name: string; reason: string }> }
 
 export function PriceChecksPage() {
   const { t } = useTranslation();
@@ -37,12 +37,16 @@ export function PriceChecksPage() {
     });
   }
 
-  async function markChecked() {
+  // A price unchanged needs a price on every ticked row; an out-of-stock mark needs none.
+  const someWithoutPrice = chosen.some((row) => row.price === null);
+
+  async function mark(status: PriceCheckStatus) {
     const names = new Map(rows.map((row) => [storeKey(row.product_id, row.merchant_id), row.product_name]));
     try {
       const items = chosen.map((row) => ({ product_id: row.product_id, merchant_id: row.merchant_id, price: row.price }));
-      const result: PriceCheckResult = await markMutation.mutateAsync(items);
+      const result: PriceCheckResult = await markMutation.mutateAsync({ items, status });
       setOutcome({
+        status,
         stamped: result.stamped,
         skipped: result.skipped.map((item) => ({
           name: names.get(storeKey(item.product_id, item.merchant_id)) ?? `#${item.product_id}`,
@@ -62,13 +66,21 @@ export function PriceChecksPage() {
         <h1 className="mt-1 text-2xl font-bold text-slate-900">{t('products.price_checks.title')}</h1>
         <p className="mt-1 text-sm text-slate-500">{t('products.price_checks.note')}</p>
       </div>
-      <Button variant="primary" disabled={chosen.length === 0 || markMutation.isPending} onClick={markChecked} className="whitespace-nowrap">
-        {markMutation.isPending ? t('common.saving') : t('products.price_checks.mark_button', { count: chosen.length })}
-      </Button>
+      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" disabled={chosen.length === 0 || someWithoutPrice || markMutation.isPending} onClick={() => mark('checked')} className="whitespace-nowrap">
+            {markMutation.isPending ? t('common.saving') : t('products.price_checks.mark_button', { count: chosen.length })}
+          </Button>
+          <Button variant="secondary" disabled={chosen.length === 0 || markMutation.isPending} onClick={() => mark('out_of_stock')} className="whitespace-nowrap">
+            {t('products.price_checks.out_of_stock_button', { count: chosen.length })}
+          </Button>
+        </div>
+        {someWithoutPrice && <p className="text-xs text-amber-700">{t('products.price_checks.needs_price')}</p>}
+      </div>
     </div>
 
     {outcome && <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-      <p className="font-medium text-slate-800">{t('products.price_checks.saved', { count: outcome.stamped })}</p>
+      <p className="font-medium text-slate-800">{t(outcome.status === 'out_of_stock' ? 'products.price_checks.saved_out_of_stock' : 'products.price_checks.saved', { count: outcome.stamped })}</p>
       {outcome.skipped.length > 0 && <div className="mt-2">
         <p className="font-medium text-amber-700">{t('products.price_checks.skipped', { count: outcome.skipped.length })}</p>
         <ul className="mt-1 list-disc pl-5 text-slate-600">
@@ -108,7 +120,13 @@ export function PriceChecksPage() {
                     ? <a href={row.store_url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">{row.store_name ?? row.store_url}</a>
                     : row.store_name}
                 </td>
-                <td className="px-4 py-3 tabular-nums">{row.price}</td>
+                <td className="px-4 py-3 tabular-nums">
+                  {row.price ?? <span className="text-slate-400">{t('products.price_checks.no_price')}</span>}
+                  {row.out_of_stock_date && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${isPriceCheckStale(row.out_of_stock_date) ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                    {t('products.price_checks.out_of_stock_since', { date: row.out_of_stock_date })}
+                    {isPriceCheckStale(row.out_of_stock_date) && ` · ${t('products.price_checks.out_of_stock_expired')}`}
+                  </span>}
+                </td>
                 <td className="px-4 py-3">
                   <span className={stale ? 'font-medium text-red-700' : 'text-slate-700'}>{row.price_checked_date ?? t('products.price_checks.no_date')}</span>
                   {stale && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{row.price_checked_date ? t('products.price_checks.stale', { days: PRICE_STALE_DAYS }) : t('products.price_checks.missing')}</span>}

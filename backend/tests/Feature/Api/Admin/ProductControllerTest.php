@@ -621,6 +621,7 @@ class ProductControllerTest extends TestCase
                 'url' => 'https://www.petsmart.com/dog/x.html',
                 'price' => '40.99',
                 'price_checked_date' => '2026-11-21',
+                'out_of_stock_date' => '',
             ]]);
     }
 
