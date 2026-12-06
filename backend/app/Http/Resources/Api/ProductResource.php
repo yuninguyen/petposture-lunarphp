@@ -280,7 +280,7 @@ class ProductResource extends JsonResource
         $network = $retailer !== '' ? AffiliateNetwork::where('slug', $retailer)->first() : null;
         $checkedDate = $this->resolveCheckedDate();
         // An out-of-stock store has no price on the page, and its price is not used anywhere else either.
-        $outOfStock = AffiliatePriceVisibility::outOfStockShown($this->translateAttribute('out_of_stock_date'));
+        $outOfStock = AffiliatePriceVisibility::outOfStockShown($this->resolveCheckedDate('out_of_stock_date'));
         $price = $outOfStock ? null : $this->resolveReferencePrice($checkedDate);
         $pickVariants = $this->resolvePickVariants($checkedDate, $variants, $outOfStock);
         $anyPrice = $price !== null || collect($pickVariants)->contains(fn (array $variant): bool => $variant['referencePrice'] !== null);
