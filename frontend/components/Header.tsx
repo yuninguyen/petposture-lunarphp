@@ -37,7 +37,7 @@ const pathname = usePathname();
   }, [mobileOpen]);
 
   const navLinkClass = (path: string) =>
-    `flex items-center h-full px-6 transition-colors ${isActive(path)
+    `flex items-center h-full whitespace-nowrap md:px-3 lg:px-6 transition-colors ${isActive(path)
       ? "bg-secondary text-ink"
       : "text-gray-100 hover:text-ink hover:bg-secondary"
     }`;
@@ -142,20 +142,20 @@ const pathname = usePathname();
           {/* Utility Links */}
           <ul className="flex items-center text-[13px] font-bold uppercase tracking-[0.1em] divide-x divide-white/10 h-full" style={{ fontFamily: "var(--font-lato), sans-serif" }}>
             <li className="h-full relative group flex items-center hover:bg-white/10 transition-all duration-300">
-              <a href="mailto:support@petposture.com" className="flex items-center gap-2.5 h-full px-6 hover:text-secondary transition-colors text-gray-100">
-                <Mail size={14} className="text-secondary" /> Support
+              <a href="mailto:support@petposture.com" className="flex items-center gap-2.5 h-full whitespace-nowrap md:px-4 lg:px-6 hover:text-secondary transition-colors text-gray-100">
+                <Mail size={14} className="text-secondary" /> <span className="md:sr-only xl:not-sr-only">Support</span>
               </a>
               <NavTooltip textCase="lowercase">support@petposture.com</NavTooltip>
             </li>
             <li className="h-full relative group flex items-center hover:bg-white/10 transition-all duration-300">
-              <span className="flex items-center gap-2.5 h-full px-6 text-gray-100 cursor-default">
-                <Clock size={14} className="text-secondary" /> 10:00 AM - 8:00 PM
+              <span className="flex items-center gap-2.5 h-full whitespace-nowrap md:px-4 lg:px-6 text-gray-100 cursor-default">
+                <Clock size={14} className="text-secondary" /> <span className="md:sr-only xl:not-sr-only">10:00 AM - 8:00 PM</span>
               </span>
               <NavTooltip textCase="uppercase">10:00 AM - 8:00 PM</NavTooltip>
             </li>
             <li className="h-full relative group flex items-center hover:bg-white/10 transition-all duration-300">
-              <a href={phoneHref} className="flex items-center gap-2.5 h-full px-6 hover:text-secondary transition-colors text-gray-100">
-                <Phone size={14} className="text-secondary" /> {phone}
+              <a href={phoneHref} className="flex items-center gap-2.5 h-full whitespace-nowrap md:px-4 lg:px-6 hover:text-secondary transition-colors text-gray-100">
+                <Phone size={14} className="text-secondary" /> <span className="md:sr-only xl:not-sr-only">{phone}</span>
               </a>
               <NavTooltip textCase="lowercase">{phone}</NavTooltip>
             </li>
@@ -321,7 +321,7 @@ const pathname = usePathname();
 
 function NavTooltip({ children, textCase = 'lowercase' }: { children: React.ReactNode, textCase?: 'lowercase' | 'uppercase' }) {
   return (
-    <div className={`absolute bottom-[55px] left-1/2 -translate-x-1/2 px-4 py-2.5 bg-primary text-white text-sm rounded shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 translate-y-2 group-hover:translate-y-0 whitespace-nowrap z-[9999] font-sans font-medium pointer-events-none ${textCase} after:content-[''] after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-8 after:border-transparent after:border-t-primary`}>
+    <div className={`absolute bottom-[55px] left-1/2 -translate-x-1/2 px-4 py-2.5 bg-primary text-white text-sm rounded shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 translate-y-2 group-hover:translate-y-0 whitespace-nowrap z-[9999] font-sans font-medium pointer-events-none ${textCase} after:content-[''] after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-8 after:border-transparent after:border-t-primary max-xl:left-auto max-xl:right-0 max-xl:translate-x-0 max-xl:after:left-auto max-xl:after:right-4 max-xl:after:translate-x-0`}>
       {children}
     </div>
   );
