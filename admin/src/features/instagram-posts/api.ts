@@ -128,6 +128,16 @@ export async function markInstagramPostPosted(id: number, input: { permalink: st
   return response.data;
 }
 
+/** Publishes a Ready post through the Instagram API. A 422 carries `message` and `needs_confirmation`. */
+export async function publishInstagramPost(id: number, confirmNotPosted = false): Promise<InstagramPost> {
+  const response = await fetchJson<{ data: InstagramPost }>(`/admin/instagram-posts/${id}/publish`, {
+    method: 'POST',
+    body: confirmNotPosted ? { confirm_not_posted: true } : {},
+  });
+
+  return response.data;
+}
+
 export async function deleteInstagramPost(id: number): Promise<void> {
   await fetchJson(`/admin/instagram-posts/${id}`, { method: 'DELETE' });
 }

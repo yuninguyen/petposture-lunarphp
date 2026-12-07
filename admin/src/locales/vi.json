@@ -2086,7 +2086,7 @@
   "instagram_posts.subtitle": "Chuẩn bị carousel tại đây, sau đó tải ảnh và sao chép caption để đăng lên Instagram thủ công.",
   "instagram_posts.create": "Bài mới",
   "instagram_posts.info_title": "Đăng Instagram",
-  "instagram_posts.info_text": "Hiện đăng thủ công. Đăng qua API (một nút Post trong admin) có thể thêm sau ở Phase 2 — mô hình dữ liệu đã giữ sẵn những gì Phase 2 cần.",
+  "instagram_posts.info_text": "Đăng lên Instagram ngay tại đây bằng một nút (vai trò chủ sở hữu), hoặc đăng thủ công rồi dùng “Đánh dấu đã đăng”.",
   "instagram_posts.filter_status_all": "Trạng thái: Tất cả",
   "instagram_posts.filter_status": "Trạng thái: {{status}}",
   "instagram_posts.filter_post_all": "Bài viết: Tất cả",
@@ -2170,5 +2170,13 @@
   "instagram_posts.delete_title": "Xóa bài",
   "instagram_posts.delete_message": "Bài sẽ biến khỏi danh sách. File ảnh vẫn được giữ.",
   "instagram_posts.delete_message_posted": "Bài này đã có trên Instagram. Xóa ở đây không xóa bài trên Instagram, và liên kết vẫn được giữ chỗ. File ảnh vẫn được giữ.",
-  "instagram_posts.delete_success": "Đã xóa bài."
+  "instagram_posts.delete_success": "Đã xóa bài.",
+  "instagram_posts.action_publish": "Đăng lên Instagram",
+  "instagram_posts.publish_title": "Đăng lên Instagram",
+  "instagram_posts.publish_warning": "Thao tác này đăng carousel ({{images}} ảnh) lên tài khoản Instagram của PetPosture ngay bây giờ. Không thể hoàn tác từ đây.",
+  "instagram_posts.publish_confirm": "Đăng ngay",
+  "instagram_posts.publish_busy": "Đang đăng…",
+  "instagram_posts.publish_retry": "Mình đã kiểm tra: bài chưa có trên Instagram, thử lại",
+  "instagram_posts.publish_retry_hint": "Hãy mở trang Instagram của PetPosture trước. Nếu bài đã có ở đó, đóng hộp này và dùng “Đánh dấu đã đăng”.",
+  "instagram_posts.publish_success": "Đã đăng bài lên Instagram."
 }

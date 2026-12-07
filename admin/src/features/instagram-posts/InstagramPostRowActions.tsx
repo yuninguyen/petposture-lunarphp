@@ -29,22 +29,25 @@ const DOWNLOAD = 'M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4
 const EXTERNAL = 'M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14';
 const CHECK = 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z';
 const ARROW = 'M13 7l5 5m0 0l-5 5m5-5H6';
+const SEND = 'M12 19V5m0 0l-6 6m6-6l6 6';
 
 /**
- * What a person does with a post: take the images, copy the caption, post by hand, then record it. There is
- * deliberately no "Post now": Phase 1 has no Instagram integration. Posts in a system state (failed or publishing,
- * which Phase 1 never produces) only offer Edit and Delete.
+ * What a person does with a post: take the images, copy the caption, then either publish through the Instagram API
+ * (owner roles; the server refuses anyone else) or post by hand and record it. Posts in a system state (failed or
+ * publishing) only offer Edit and Delete.
  */
 export function InstagramPostRowActions({
   post,
   onEdit,
   onDelete,
   onMarkPosted,
+  onPublish,
 }: {
   post: InstagramPost;
   onEdit: (post: InstagramPost) => void;
   onDelete: (post: InstagramPost) => void;
   onMarkPosted: (post: InstagramPost) => void;
+  onPublish: (post: InstagramPost) => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -103,6 +106,11 @@ export function InstagramPostRowActions({
             >
               <Svg className="h-4 w-4" d={EXTERNAL} />
             </a>
+          )}
+          {post.status === 'ready' && (
+            <ActionButton label={t('instagram_posts.action_publish')} onClick={() => onPublish(post)}>
+              <Svg className="h-4 w-4" d={SEND} />
+            </ActionButton>
           )}
           {post.status === 'ready' && (
             <ActionButton label={t('instagram_posts.action_mark_posted')} onClick={() => onMarkPosted(post)}>

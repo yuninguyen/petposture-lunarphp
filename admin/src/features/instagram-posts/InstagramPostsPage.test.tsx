@@ -102,7 +102,7 @@ describe('InstagramPostsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Instagram Posts' })).toBeInTheDocument();
     expect(screen.getByText('Prepare carousels here, then download the images and copy the caption to post them on Instagram by hand.')).toBeInTheDocument();
     expect(screen.getByText('Instagram posting')).toBeInTheDocument();
-    expect(screen.getByText(/^Manual for now\. API publishing/)).toBeInTheDocument();
+    expect(screen.getByText(/^Publish to Instagram from here with one click/)).toBeInTheDocument();
     expect(screen.queryByText(/connect/i)).not.toBeInTheDocument();
 
     const headers = await screen.findAllByRole('columnheader');
@@ -149,14 +149,13 @@ describe('InstagramPostsPage', () => {
     expect(open).toHaveAttribute('target', '_blank');
   });
 
-  it('gives a Ready row the mark-as-posted tick and no Post now button', async () => {
+  it('gives a Ready row the publish button and the mark-as-posted tick', async () => {
     mockApi([base]);
     renderPage();
     await screen.findByText('Slow feeders');
 
     const row = rowOf('Slow feeders');
-    expect(labels(row)).toEqual(['Download images (.zip)', 'Copy caption', 'Mark as posted', 'Edit post', 'Delete post']);
-    expect(within(row).queryByRole('button', { name: /post now/i })).not.toBeInTheDocument();
+    expect(labels(row)).toEqual(['Download images (.zip)', 'Copy caption', 'Publish to Instagram', 'Mark as posted', 'Edit post', 'Delete post']);
   });
 
   it('gives a Draft row the mark-as-ready arrow, disables Download without images, and shows a dash for no post or date', async () => {
@@ -326,5 +325,86 @@ describe('InstagramPostsPage', () => {
     fireEvent.click(within(rowOf('Article 4')).getByRole('button', { name: 'Delete post' }));
 
     expect(await screen.findByText(/already on Instagram/i)).toBeInTheDocument();
+  });
+
+  it('shows the caption and image count before publishing, and posts only after the owner confirms', async () => {
+    mockApi([base]);
+    renderPage();
+    await screen.findByText('Slow feeders');
+
+    fireEvent.click(within(rowOf('Slow feeders')).getByRole('button', { name: 'Publish to Instagram' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Publish to Instagram' });
+    expect(within(dialog).getByText(/6 images/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Line one/)).toBeInTheDocument();
+    expect(vi.mocked(fetchJson).mock.calls.some(([endpoint]) => String(endpoint).includes('/publish'))).toBe(false);
+
+    vi.mocked(fetchJson).mockImplementation(async (endpoint: string) => {
+      if (endpoint.includes('/publish')) return { data: { ...base, status: 'posted' } };
+      if (endpoint.includes('/options')) return { data: options };
+      return { data: [base] };
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('The post was published to Instagram.'));
+    expect(vi.mocked(fetchJson)).toHaveBeenCalledWith('/admin/instagram-posts/1/publish', { method: 'POST', body: {} });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Publish to Instagram' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the dialog open with the reason when Instagram refuses, and offers no retry', async () => {
+    mockApi([base]);
+    renderPage();
+    await screen.findByText('Slow feeders');
+    fireEvent.click(within(rowOf('Slow feeders')).getByRole('button', { name: 'Publish to Instagram' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Publish to Instagram' });
+
+    vi.mocked(fetchJson).mockImplementation(async (endpoint: string) => {
+      if (endpoint.includes('/publish')) {
+        throw Object.assign(new Error('x'), { status: 422, data: { message: 'Instagram did not accept the post, and nothing was published. The image could not be fetched.', needs_confirmation: false } });
+      }
+      return { data: endpoint.includes('/options') ? options : [base] };
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The image could not be fetched.');
+    expect(within(dialog).getByRole('button', { name: 'Publish now' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it('asks the owner to check Instagram first when an attempt may have gone out, and retries only with confirmation', async () => {
+    mockApi([base]);
+    renderPage();
+    await screen.findByText('Slow feeders');
+    fireEvent.click(within(rowOf('Slow feeders')).getByRole('button', { name: 'Publish to Instagram' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Publish to Instagram' });
+
+    vi.mocked(fetchJson).mockImplementation(async (endpoint: string) => {
+      if (endpoint.includes('/publish')) {
+        throw Object.assign(new Error('x'), { status: 422, data: { message: 'The answer from Instagram was lost.', needs_confirmation: true } });
+      }
+      return { data: endpoint.includes('/options') ? options : [base] };
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }));
+
+    expect(await within(dialog).findByText(/Open the PetPosture Instagram profile first/)).toBeInTheDocument();
+    const retry = within(dialog).getByRole('button', { name: 'I checked: it is not on Instagram, try again' });
+
+    vi.mocked(fetchJson).mockImplementation(async (endpoint: string) => {
+      if (endpoint.includes('/publish')) return { data: { ...base, status: 'posted' } };
+      return { data: endpoint.includes('/options') ? options : [base] };
+    });
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(vi.mocked(fetchJson)).toHaveBeenCalledWith('/admin/instagram-posts/1/publish', { method: 'POST', body: { confirm_not_posted: true } }));
+  });
+
+  it('offers no publish button on Draft, Posted or system-state rows', async () => {
+    mockApi([draft, posted, failed]);
+    renderPage();
+    await screen.findByText('A draft');
+
+    for (const title of ['A draft', 'Article 4', 'A failed one']) {
+      expect(within(rowOf(title)).queryByRole('button', { name: 'Publish to Instagram' })).not.toBeInTheDocument();
+    }
   });
 });

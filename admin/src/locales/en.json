@@ -2086,7 +2086,7 @@
   "instagram_posts.subtitle": "Prepare carousels here, then download the images and copy the caption to post them on Instagram by hand.",
   "instagram_posts.create": "New post",
   "instagram_posts.info_title": "Instagram posting",
-  "instagram_posts.info_text": "Manual for now. API publishing (one-click Post from admin) can be added later as Phase 2 — the data model below already keeps what Phase 2 will need.",
+  "instagram_posts.info_text": "Publish to Instagram from here with one click (owner roles), or post by hand and use “Mark as posted”.",
   "instagram_posts.filter_status_all": "Status: All statuses",
   "instagram_posts.filter_status": "Status: {{status}}",
   "instagram_posts.filter_post_all": "Post: All posts",
@@ -2170,5 +2170,13 @@
   "instagram_posts.delete_title": "Delete post",
   "instagram_posts.delete_message": "This removes the post from the list. The image files are kept.",
   "instagram_posts.delete_message_posted": "This post is already on Instagram. Deleting it here does not delete the live Instagram post, and its link stays reserved. The image files are kept.",
-  "instagram_posts.delete_success": "The post was deleted."
+  "instagram_posts.delete_success": "The post was deleted.",
+  "instagram_posts.action_publish": "Publish to Instagram",
+  "instagram_posts.publish_title": "Publish to Instagram",
+  "instagram_posts.publish_warning": "This posts the carousel ({{images}} images) to the PetPosture Instagram account now. It cannot be undone from here.",
+  "instagram_posts.publish_confirm": "Publish now",
+  "instagram_posts.publish_busy": "Publishing…",
+  "instagram_posts.publish_retry": "I checked: it is not on Instagram, try again",
+  "instagram_posts.publish_retry_hint": "Open the PetPosture Instagram profile first. If the post is there, close this and use “Mark as posted”.",
+  "instagram_posts.publish_success": "The post was published to Instagram."
 }

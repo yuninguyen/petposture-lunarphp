@@ -11,6 +11,7 @@ import { InstagramFilters, InstagramPost, InstagramStatus, deleteInstagramPost, 
 import { InstagramPostModal } from './InstagramPostModal';
 import { InstagramPostRowActions } from './InstagramPostRowActions';
 import { MarkPostedModal } from './MarkPostedModal';
+import { PublishInstagramModal } from './PublishInstagramModal';
 import { captionPreview } from './instagramRules';
 
 const selectClass =
@@ -39,6 +40,7 @@ export function InstagramPostsPage() {
   const [editing, setEditing] = useState<{ post: InstagramPost | null } | null>(null);
   const [deleting, setDeleting] = useState<InstagramPost | null>(null);
   const [markingPosted, setMarkingPosted] = useState<InstagramPost | null>(null);
+  const [publishing, setPublishing] = useState<InstagramPost | null>(null);
 
   const postsQuery = useQuery({
     queryKey: [...instagramPostsKey, 'list', filters],
@@ -174,7 +176,7 @@ export function InstagramPostsPage() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-600">{post.scheduled_date ?? '—'}</td>
                     <td className="px-4 py-3">
-                      <InstagramPostRowActions post={post} onEdit={(target) => setEditing({ post: target })} onDelete={setDeleting} onMarkPosted={setMarkingPosted} />
+                      <InstagramPostRowActions post={post} onEdit={(target) => setEditing({ post: target })} onDelete={setDeleting} onMarkPosted={setMarkingPosted} onPublish={setPublishing} />
                     </td>
                   </tr>
                 );
@@ -186,6 +188,7 @@ export function InstagramPostsPage() {
 
       <InstagramPostModal open={editing !== null} post={editing?.post ?? null} onClose={() => setEditing(null)} />
       <MarkPostedModal post={markingPosted} onClose={() => setMarkingPosted(null)} />
+      <PublishInstagramModal post={publishing} onClose={() => setPublishing(null)} />
 
       <DeleteConfirmModal
         open={deleting !== null}

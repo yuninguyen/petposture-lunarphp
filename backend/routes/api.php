@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\Admin\DashboardSalesController;
 use App\Http\Controllers\Api\Admin\DiscountController;
 use App\Http\Controllers\Api\Admin\GoalsController;
 use App\Http\Controllers\Api\Admin\InstagramPostController;
+use App\Http\Controllers\Api\Admin\InstagramPublishController;
 use App\Http\Controllers\Api\Admin\MediaController;
 use App\Http\Controllers\Api\Admin\MediaLibraryController;
 use App\Http\Controllers\Api\Admin\NotificationController;
@@ -50,6 +51,7 @@ use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\ContentController;
+use App\Http\Controllers\Api\InstagramMediaController;
 use App\Http\Controllers\Api\NewsletterController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PasswordResetController;
@@ -96,6 +98,12 @@ Route::get('/health', function () {
 // Public Routes
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth');
+
+// Meta fetches a slide here while an Instagram post is being published. Only a fresh signed link works.
+Route::get('/instagram-media/{imageId}/{expires}/{signature}', [InstagramMediaController::class, 'show'])
+    ->whereNumber(['imageId', 'expires'])
+    ->where('signature', '[a-f0-9]{64}')
+    ->name('instagram.media');
 
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/facets', [ProductController::class, 'facets']);
@@ -229,7 +237,7 @@ Route::prefix('/admin')
         Route::put('/pinterest-pins/{pinterestPin}', [PinterestPinController::class, 'update'])->whereNumber('pinterestPin');
         Route::delete('/pinterest-pins/{pinterestPin}', [PinterestPinController::class, 'destroy'])->whereNumber('pinterestPin');
 
-        // Instagram posts: carousels prepared here and posted by hand (Phase 1). No publishing routes exist.
+        // Instagram posts: carousels prepared here, posted by hand (Phase 1) or published through the API (Phase 2, owner roles only).
         Route::get('/instagram-posts/options', [InstagramPostController::class, 'options']);
         Route::get('/instagram-posts', [InstagramPostController::class, 'index']);
         Route::post('/instagram-posts', [InstagramPostController::class, 'store']);
@@ -239,6 +247,7 @@ Route::prefix('/admin')
         Route::delete('/instagram-posts/{instagramPost}', [InstagramPostController::class, 'destroy'])->whereNumber('instagramPost');
         Route::post('/instagram-posts/{instagramPost}/mark-ready', [InstagramPostController::class, 'markReady'])->whereNumber('instagramPost');
         Route::post('/instagram-posts/{instagramPost}/mark-posted', [InstagramPostController::class, 'markPosted'])->whereNumber('instagramPost');
+        Route::post('/instagram-posts/{instagramPost}/publish', [InstagramPublishController::class, 'publish'])->whereNumber('instagramPost')->middleware('role:super_admin|admin');
         Route::get('/instagram-posts/{instagramPost}/download', [InstagramPostController::class, 'download'])->whereNumber('instagramPost');
         Route::get('/instagram-posts/{instagramPost}/images/{imageId}', [InstagramPostController::class, 'image'])->whereNumber(['instagramPost', 'imageId'])->name('admin.instagram-posts.image');
         Route::get('/instagram-posts/{instagramPost}/images/{imageId}/thumb', [InstagramPostController::class, 'thumbnail'])->whereNumber(['instagramPost', 'imageId'])->name('admin.instagram-posts.image.thumb');
