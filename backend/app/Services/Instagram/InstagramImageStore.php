@@ -51,7 +51,7 @@ class InstagramImageStore
 
         foreach ($existing as $id => $image) {
             if (! in_array($id, $keep, true)) {
-                array_push($removed, ...array_values(array_filter([$image->original_path, $image->thumbnailPath(), $image->derivative_path])));
+                array_push($removed, ...array_values(array_filter([$image->original_path, $image->thumbnailPath(), $image->derivative_path], 'is_string')));
                 $image->forceDelete();
             }
         }
@@ -164,7 +164,7 @@ class InstagramImageStore
     /** Permanent purge: removes the records and, only then, the physical files. Frees the permalink for reuse. */
     public function purge(InstagramPost $post): void
     {
-        $paths = $post->images()->withTrashed()->get()
+        $paths = InstagramImage::withTrashed()->where('instagram_post_id', $post->id)->get()
             ->flatMap(fn (InstagramImage $image) => [$image->original_path, $image->thumbnailPath(), $image->derivative_path])
             ->filter()
             ->all();

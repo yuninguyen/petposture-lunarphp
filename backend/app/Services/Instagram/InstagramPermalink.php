@@ -2,6 +2,8 @@
 
 namespace App\Services\Instagram;
 
+use App\Models\InstagramPost;
+
 /**
  * Validates and normalises an Instagram post link by parsing the URL (a substring check would accept
  * https://instagram.com.attacker.com/p/x). HTTPS only; host exactly instagram.com or www.instagram.com;
@@ -50,7 +52,7 @@ final class InstagramPermalink
      */
     public static function duplicateMessage(string $normalized, ?int $exceptPostId = null): ?string
     {
-        $other = \App\Models\InstagramPost::withTrashed()
+        $other = InstagramPost::withTrashed()
             ->where('permalink', $normalized)
             ->when($exceptPostId, fn ($query, int $id) => $query->whereKeyNot($id))
             ->first(['id', 'title', 'deleted_at']);

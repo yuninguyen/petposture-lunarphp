@@ -10,10 +10,12 @@ use App\Models\InstagramPost;
 use App\Models\Post;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 use ZipArchive;
@@ -81,12 +83,12 @@ class InstagramPostControllerTest extends TestCase
         ], $overrides);
     }
 
-    private function create(array $overrides = []): \Illuminate\Testing\TestResponse
+    private function create(array $overrides = []): TestResponse
     {
         return $this->post(self::URL, $this->payload($overrides), ['Accept' => 'application/json']);
     }
 
-    private function update(InstagramPost $post, array $overrides = []): \Illuminate\Testing\TestResponse
+    private function update(InstagramPost $post, array $overrides = []): TestResponse
     {
         return $this->post(self::URL.'/'.$post->id, $this->payload(['_method' => 'PUT'] + $overrides), ['Accept' => 'application/json']);
     }
@@ -348,7 +350,7 @@ class InstagramPostControllerTest extends TestCase
         InstagramPost::query()->create(['title' => 'B', 'permalink' => null]);
         InstagramPost::query()->create(['title' => 'C', 'permalink' => self::PERMALINK]);
 
-        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        $this->expectException(UniqueConstraintViolationException::class);
 
         InstagramPost::query()->create(['title' => 'D', 'permalink' => self::PERMALINK]);
     }

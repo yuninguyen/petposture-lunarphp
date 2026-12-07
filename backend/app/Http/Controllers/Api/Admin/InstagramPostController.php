@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\MarkInstagramPostPostedRequest;
 use App\Http\Resources\Admin\InstagramPostResource;
 use App\Models\InstagramPost;
 use App\Models\Post;
+use App\Models\User;
 use App\Services\Instagram\InstagramImageException;
 use App\Services\Instagram\InstagramImageStore;
 use App\Services\Instagram\InstagramPermalink;
@@ -22,6 +23,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -217,7 +219,7 @@ class InstagramPostController extends Controller
             $zip = new ZipArchive;
 
             if ($zip->open($temp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-                throw new \RuntimeException('Could not create the ZIP file.');
+                throw new RuntimeException('Could not create the ZIP file.');
             }
 
             // Entries come from the database records in slide order, never from user-supplied names or paths.
@@ -227,7 +229,7 @@ class InstagramPostController extends Controller
                 if (! $disk->exists($image->original_path)) {
                     $zip->close();
 
-                    throw new \RuntimeException("Image {$name} is missing from storage, so no ZIP was made.");
+                    throw new RuntimeException("Image {$name} is missing from storage, so no ZIP was made.");
                 }
 
                 // Local disks are added by path so the files are not all held in memory at once.
@@ -243,7 +245,7 @@ class InstagramPostController extends Controller
             }
 
             if (! $zip->close()) {
-                throw new \RuntimeException('Could not write the ZIP file.');
+                throw new RuntimeException('Could not write the ZIP file.');
             }
         } catch (Throwable $exception) {
             @unlink($temp);
@@ -331,7 +333,7 @@ class InstagramPostController extends Controller
     }
 
     /** @param  list<string>  $changed */
-    private function logChange(?\App\Models\User $user, InstagramPost $post, InstagramPostStatus $before, array $changed, bool $imagesTouched): void
+    private function logChange(?User $user, InstagramPost $post, InstagramPostStatus $before, array $changed, bool $imagesTouched): void
     {
         if ($before !== $post->status) {
             activity()
