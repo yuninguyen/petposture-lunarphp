@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { DeleteConfirmModal } from '@/components/ui/delete-confirm-modal';
 import { PlusIcon } from '@/components/ui/icons';
 import { InstagramFilters, InstagramPost, InstagramStatus, deleteInstagramPost, fetchInstagramOptions, fetchInstagramPosts, instagramPostOptionsKey, instagramPostsKey } from './api';
+import { InstagramConnectionPanel } from './InstagramConnectionPanel';
 import { InstagramPostModal } from './InstagramPostModal';
 import { InstagramPostRowActions } from './InstagramPostRowActions';
 import { MarkPostedModal } from './MarkPostedModal';
@@ -75,6 +76,8 @@ export function InstagramPostsPage() {
           {t('instagram_posts.create')}
         </Button>
       </div>
+
+      <InstagramConnectionPanel />
 
       <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
         <p className="text-sm font-semibold text-slate-800">{t('instagram_posts.info_title')}</p>

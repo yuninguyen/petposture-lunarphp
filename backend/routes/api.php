@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Admin\DashboardConversionController;
 use App\Http\Controllers\Api\Admin\DashboardSalesController;
 use App\Http\Controllers\Api\Admin\DiscountController;
 use App\Http\Controllers\Api\Admin\GoalsController;
+use App\Http\Controllers\Api\Admin\InstagramConnectionController;
 use App\Http\Controllers\Api\Admin\InstagramPostController;
 use App\Http\Controllers\Api\Admin\InstagramPublishController;
 use App\Http\Controllers\Api\Admin\MediaController;
@@ -236,6 +237,12 @@ Route::prefix('/admin')
         Route::get('/pinterest-pins/{pinterestPin}/download', [PinterestPinController::class, 'download'])->whereNumber('pinterestPin');
         Route::put('/pinterest-pins/{pinterestPin}', [PinterestPinController::class, 'update'])->whereNumber('pinterestPin');
         Route::delete('/pinterest-pins/{pinterestPin}', [PinterestPinController::class, 'destroy'])->whereNumber('pinterestPin');
+
+        // The Instagram connection (account id + access token, checked and stored encrypted). Owner roles only.
+        Route::get('/instagram/connection', [InstagramConnectionController::class, 'show'])->middleware('role:super_admin|admin');
+        Route::put('/instagram/connection', [InstagramConnectionController::class, 'connect'])->middleware(['role:super_admin|admin', 'throttle:10,1']);
+        Route::post('/instagram/connection/check', [InstagramConnectionController::class, 'check'])->middleware(['role:super_admin|admin', 'throttle:20,1']);
+        Route::delete('/instagram/connection', [InstagramConnectionController::class, 'disconnect'])->middleware('role:super_admin|admin');
 
         // Instagram posts: carousels prepared here, posted by hand (Phase 1) or published through the API (Phase 2, owner roles only).
         Route::get('/instagram-posts/options', [InstagramPostController::class, 'options']);
