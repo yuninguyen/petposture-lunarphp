@@ -171,9 +171,48 @@ class EnforceAdminApiPermission
         if ($this->isPinterestPinPath($relativePath)) {
             return $this->pinterestPinAbilityFor($request, $relativePath);
         }
+        if ($this->isInstagramPostPath($relativePath)) {
+            return $this->instagramPostAbilityFor($request, $relativePath);
+        }
         if ($relativePath === 'pinterest' || str_starts_with($relativePath, 'pinterest/')) {
             // The connection, its boards and the posting switches follow the pin abilities (core roles only).
             return $request->isMethod('get') ? 'view_any_pinterest_pin' : 'update_pinterest_pin';
+        }
+
+        return null;
+    }
+
+    private function isInstagramPostPath(string $path): bool
+    {
+        return $path === 'instagram-posts' || str_starts_with($path, 'instagram-posts/');
+    }
+
+    private function instagramPostAbilityFor(Request $request, string $path): ?string
+    {
+        if ($request->isMethod('get')) {
+            // The list and the form's options are the whole list; one post, its images, caption and ZIP are one post.
+            return in_array($path, ['instagram-posts', 'instagram-posts/options'], true) ? 'view_any_instagram_post' : 'view_instagram_post';
+        }
+
+        if ($request->isMethod('post')) {
+            if ($path === 'instagram-posts') {
+                return 'create_instagram_post';
+            }
+
+            if (preg_match('#^instagram-posts/\d+/restore$#', $path) === 1) {
+                return 'restore_instagram_post';
+            }
+
+            // Update by spoofed PUT is a PUT; the mark-ready / mark-posted row actions are updates too.
+            return preg_match('#^instagram-posts/\d+/mark-(ready|posted)$#', $path) === 1 ? 'update_instagram_post' : null;
+        }
+
+        if ($request->isMethod('put') || $request->isMethod('patch')) {
+            return 'update_instagram_post';
+        }
+
+        if ($request->isMethod('delete')) {
+            return preg_match('#^instagram-posts/\d+/purge$#', $path) === 1 ? 'force_delete_instagram_post' : 'delete_instagram_post';
         }
 
         return null;

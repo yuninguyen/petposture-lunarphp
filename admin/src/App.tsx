@@ -57,6 +57,7 @@ const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then(
 const AffiliateReportsPage = lazy(() => import('@/features/affiliate-reports/AffiliateReportsPage').then(m => ({ default: m.AffiliateReportsPage })));
 const AffiliateNetworksPage = lazy(() => import('@/features/affiliate-networks/AffiliateNetworksPage').then(m => ({ default: m.AffiliateNetworksPage })));
 const PinterestPinsPage = lazy(() => import('@/features/pinterest-pins/PinterestPinsPage').then(m => ({ default: m.PinterestPinsPage })));
+const InstagramPostsPage = lazy(() => import('@/features/instagram-posts/InstagramPostsPage').then(m => ({ default: m.InstagramPostsPage })));
 const PinterestCallbackPage = lazy(() => import('@/features/pinterest-pins/PinterestCallbackPage').then(m => ({ default: m.PinterestCallbackPage })));
 
 function PageLoader() {
@@ -260,6 +261,7 @@ export function AppRoutes({ userRoles, userAbilities = [] }: { userRoles: string
     || can(userAbilities, 'view_any_page');
   const canViewAffiliate = can(userAbilities, 'view_any_affiliate_report') || can(userAbilities, 'view_any_affiliate_network');
   const canViewPinterestPins = can(userAbilities, 'view_any_pinterest_pin');
+  const canViewInstagramPosts = can(userAbilities, 'view_any_instagram_post');
   const canViewSystem = can(userAbilities, 'view_any_system_user')
     || can(userAbilities, 'view_any_role')
     || can(userAbilities, 'view_any_system_media')
@@ -304,6 +306,7 @@ export function AppRoutes({ userRoles, userAbilities = [] }: { userRoles: string
         <Route path="/system/settings" element={<SettingsPage />} />
       </>}
       {canViewPinterestPins && <Route path="/pinterest-pins" element={<PinterestPinsPage />} />}
+      {canViewInstagramPosts && <Route path="/instagram-posts" element={<InstagramPostsPage />} />}
       {/* Where Pinterest sends the owner back to after allowing the connection (the redirect address of the app). */}
       {canViewPinterestPins && <Route path="/system/integrations/pinterest/callback" element={<PinterestCallbackPage />} />}
       {canViewAffiliate && <>

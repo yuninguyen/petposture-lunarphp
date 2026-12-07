@@ -16,13 +16,13 @@ use PHPUnit\Framework\TestCase;
  */
 class AdminAbilityRegistryTest extends TestCase
 {
-    public function test_it_registers_all_41_domains_with_complete_metadata(): void
+    public function test_it_registers_all_42_domains_with_complete_metadata(): void
     {
         $domains = AdminAbilityRegistry::domains();
 
-        $this->assertCount(41, $domains, 'Must register exactly 41 admin domains.');
+        $this->assertCount(42, $domains, 'Must register exactly 42 admin domains.');
 
-        for ($i = 1; $i <= 41; $i++) {
+        for ($i = 1; $i <= 42; $i++) {
             $this->assertArrayHasKey($i, $domains, "Domain #{$i} must be present in registry.");
             $entry = $domains[$i];
 

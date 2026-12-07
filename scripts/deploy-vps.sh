@@ -44,6 +44,11 @@ ln -sfn "$CANONICAL/frontend/.env" "$RELEASE_DIR/frontend/.env"
 
 rm -rf "$RELEASE_DIR/backend/storage/app/public"
 ln -sfn "$CANONICAL/backend/storage/app/public" "$RELEASE_DIR/backend/storage/app/public"
+# Private uploads (Instagram post images live on the `local` disk = storage/app/private). Same
+# reason as app/public above: without this they would vanish with every release.
+mkdir -p "$CANONICAL/backend/storage/app/private"
+rm -rf "$RELEASE_DIR/backend/storage/app/private"
+ln -sfn "$CANONICAL/backend/storage/app/private" "$RELEASE_DIR/backend/storage/app/private"
 rm -rf "$RELEASE_DIR/backend/storage/logs"
 ln -sfn "$CANONICAL/backend/storage/logs" "$RELEASE_DIR/backend/storage/logs"
 

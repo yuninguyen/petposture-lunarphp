@@ -53,6 +53,7 @@ class RoleSeeder extends Seeder
             ...AdminAbilityRegistry::SHIPPING_METHODS,
             ...AdminAbilityRegistry::DISCOUNTS,
             ...AdminAbilityRegistry::PINTEREST_PINS,
+            ...AdminAbilityRegistry::INSTAGRAM_POSTS,
             ...AdminAbilityRegistry::POSTS,
             'view_any_blog_category',
             'view_blog_category',
