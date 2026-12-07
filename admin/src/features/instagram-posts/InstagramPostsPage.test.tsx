@@ -68,8 +68,11 @@ const failed: InstagramPost = { ...base, id: 4, title: 'A failed one', status: '
 
 const options = { posts: [{ id: 5, title: 'Tilted Bowl vs Slow Feeder', slug: 'tilted-bowl-vs-slow-feeder' }] };
 
-function mockApi(posts: InstagramPost[]) {
+const connected = { connected: true, source: 'admin', account_id: '17841433652650312', username: 'petposture', connected_at: null };
+
+function mockApi(posts: InstagramPost[], connection: Record<string, unknown> = connected) {
   vi.mocked(fetchJson).mockImplementation(async (endpoint: string) => {
+    if (endpoint.includes('/instagram/connection')) return { data: connection };
     if (endpoint.includes('/options')) return { data: options };
     return { data: posts };
   });
@@ -103,7 +106,6 @@ describe('InstagramPostsPage', () => {
     expect(screen.getByText('Prepare carousels here, then download the images and copy the caption to post them on Instagram by hand.')).toBeInTheDocument();
     expect(screen.getByText('Instagram posting')).toBeInTheDocument();
     expect(screen.getByText(/^Publish to Instagram from here with one click/)).toBeInTheDocument();
-    expect(screen.queryByText(/connect/i)).not.toBeInTheDocument();
 
     const headers = await screen.findAllByRole('columnheader');
     expect(headers.map((header) => header.textContent)).toEqual(['Images', 'Caption', 'Post', 'Status', 'Scheduled', 'Actions']);
@@ -406,5 +408,96 @@ describe('InstagramPostsPage', () => {
     for (const title of ['A draft', 'Article 4', 'A failed one']) {
       expect(within(rowOf(title)).queryByRole('button', { name: 'Publish to Instagram' })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe('Instagram connection panel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows who Instagram is connected as, with check and disconnect', async () => {
+    mockApi([base]);
+    renderPage();
+
+    expect(await screen.findByText('Connected as @petposture')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check connection' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+  });
+
+  it('says so when the connection comes from the server settings', async () => {
+    mockApi([base], { ...connected, source: 'env' });
+    renderPage();
+
+    expect(await screen.findByText(/Connected through the server/)).toBeInTheDocument();
+  });
+
+  it('asks before disconnecting, then disconnects', async () => {
+    mockApi([base]);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(screen.getByText(/Publishing stops until you connect again/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, disconnect' }));
+
+    await waitFor(() => expect(fetchJson).toHaveBeenCalledWith('/admin/instagram/connection', { method: 'DELETE' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Instagram is disconnected.'));
+  });
+
+  it('checks the connection without sending any token', async () => {
+    mockApi([base]);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Check connection' }));
+
+    await waitFor(() => expect(fetchJson).toHaveBeenCalledWith('/admin/instagram/connection/check', { method: 'POST' }));
+  });
+
+  it('asks for the account id and token when not connected, and connects', async () => {
+    mockApi([base], { connected: false, source: null, account_id: null, username: null, connected_at: null });
+    renderPage();
+
+    expect(await screen.findByText(/Not connected/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Instagram account id'), { target: { value: '17841433652650312' } });
+    fireEvent.change(screen.getByLabelText('Access token'), { target: { value: 'EAAtesttokenvalue1234567890abcdef' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    await waitFor(() => expect(fetchJson).toHaveBeenCalledWith('/admin/instagram/connection', {
+      method: 'PUT',
+      body: { account_id: '17841433652650312', access_token: 'EAAtesttokenvalue1234567890abcdef' },
+    }));
+  });
+
+  it('keeps Connect disabled until both fields are filled', async () => {
+    mockApi([base], { connected: false, source: null, account_id: null, username: null, connected_at: null });
+    renderPage();
+
+    const button = await screen.findByRole('button', { name: 'Connect' });
+    expect(button).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Instagram account id'), { target: { value: '17841433652650312' } });
+    expect(button).toBeDisabled();
+  });
+
+  it('shows Instagram’s refusal and keeps the form', async () => {
+    vi.mocked(fetchJson).mockImplementation(async (endpoint: string, init?: { method?: string }) => {
+      if (endpoint.includes('/instagram/connection') && init?.method === 'PUT') {
+        throw Object.assign(new Error('Instagram refused these details: Invalid OAuth access token.'), { status: 422, data: {} });
+      }
+      if (endpoint.includes('/instagram/connection')) return { data: { connected: false, source: null, account_id: null, username: null, connected_at: null } };
+      if (endpoint.includes('/options')) return { data: options };
+      return { data: [base] };
+    });
+    renderPage();
+
+    fireEvent.change(await screen.findByLabelText('Instagram account id'), { target: { value: '17841433652650312' } });
+    fireEvent.change(screen.getByLabelText('Access token'), { target: { value: 'EAAtesttokenvalue1234567890abcdef' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Instagram refused these details');
+    expect(screen.getByLabelText('Access token')).toHaveValue('EAAtesttokenvalue1234567890abcdef');
   });
 });

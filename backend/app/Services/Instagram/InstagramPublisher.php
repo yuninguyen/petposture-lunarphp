@@ -29,7 +29,7 @@ class InstagramPublisher
     public function publish(InstagramPost $post, ?User $user, bool $confirmedNotPosted = false): InstagramPost
     {
         if (! $this->client->isConfigured()) {
-            throw new InstagramPublishException('Instagram publishing is not set up on the server: the access token or account id is missing.');
+            throw new InstagramPublishException('Instagram is not connected. Connect it on the Instagram Posts page first.');
         }
 
         if ($post->status !== InstagramPostStatus::Ready) {

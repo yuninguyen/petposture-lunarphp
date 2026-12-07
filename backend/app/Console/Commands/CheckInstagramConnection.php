@@ -15,7 +15,7 @@ class CheckInstagramConnection extends Command
     public function handle(InstagramClient $client): int
     {
         if (! $client->isConfigured()) {
-            $this->error('INSTAGRAM_ACCESS_TOKEN or INSTAGRAM_ACCOUNT_ID is missing from the environment.');
+            $this->error('Instagram is not connected: connect it on the Instagram Posts page, or set INSTAGRAM_ACCESS_TOKEN and INSTAGRAM_ACCOUNT_ID in the environment.');
 
             return self::FAILURE;
         }

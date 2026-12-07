@@ -15,14 +15,28 @@ class InstagramClient
 {
     private const TIMEOUT_SECONDS = 30;
 
+    /** A token and account id that are being tried out and are not saved yet (see using()). */
+    private ?array $candidate = null;
+
+    public function __construct(private readonly InstagramCredentials $credentials) {}
+
+    /** A copy of this client that talks to Instagram with the given details, to check them before they are saved. */
+    public function using(string $accountId, string $accessToken): static
+    {
+        $copy = clone $this;
+        $copy->candidate = ['account_id' => $accountId, 'access_token' => $accessToken];
+
+        return $copy;
+    }
+
     public function isConfigured(): bool
     {
-        return filled(config('services.instagram.access_token')) && filled(config('services.instagram.account_id'));
+        return $this->candidate !== null || $this->credentials->isConfigured();
     }
 
     public function accountId(): string
     {
-        return (string) config('services.instagram.account_id');
+        return $this->candidate['account_id'] ?? (string) $this->credentials->accountId();
     }
 
     /** A read-only call that proves the token and the account id work. */
@@ -79,7 +93,7 @@ class InstagramClient
     private function request(): PendingRequest
     {
         return Http::baseUrl((string) config('services.instagram.api_base'))
-            ->withToken((string) config('services.instagram.access_token'))
+            ->withToken($this->candidate['access_token'] ?? (string) $this->credentials->accessToken())
             ->acceptJson()
             ->asForm()
             ->timeout(self::TIMEOUT_SECONDS);

@@ -138,6 +138,39 @@ export async function publishInstagramPost(id: number, confirmNotPosted = false)
   return response.data;
 }
 
+export const instagramConnectionKey = ['instagram-connection'] as const;
+
+/** What the connection screen shows. The access token is never part of it. */
+export interface InstagramConnection {
+  connected: boolean;
+  /** `admin`: saved here. `env`: set on the server. `null`: not connected. */
+  source: 'admin' | 'env' | null;
+  account_id: string | null;
+  username: string | null;
+  connected_at: string | null;
+  checked_username?: string | null;
+}
+
+export async function fetchInstagramConnection(): Promise<InstagramConnection> {
+  return (await fetchJson<{ data: InstagramConnection }>('/admin/instagram/connection')).data;
+}
+
+/** Instagram is asked first; the details are only saved when it accepts them. A 422 carries `message`. */
+export async function connectInstagram(accountId: string, accessToken: string): Promise<InstagramConnection> {
+  return (await fetchJson<{ data: InstagramConnection }>('/admin/instagram/connection', {
+    method: 'PUT',
+    body: { account_id: accountId, access_token: accessToken },
+  })).data;
+}
+
+export async function checkInstagramConnection(): Promise<InstagramConnection> {
+  return (await fetchJson<{ data: InstagramConnection }>('/admin/instagram/connection/check', { method: 'POST' })).data;
+}
+
+export async function disconnectInstagram(): Promise<InstagramConnection> {
+  return (await fetchJson<{ data: InstagramConnection }>('/admin/instagram/connection', { method: 'DELETE' })).data;
+}
+
 export async function deleteInstagramPost(id: number): Promise<void> {
   await fetchJson(`/admin/instagram-posts/${id}`, { method: 'DELETE' });
 }
