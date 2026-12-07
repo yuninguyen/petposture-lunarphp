@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\Admin\NotificationController;
 use App\Http\Controllers\Api\Admin\PageController;
 use App\Http\Controllers\Api\Admin\PaymentMethodController;
 use App\Http\Controllers\Api\Admin\PinterestConnectionController;
+use App\Http\Controllers\Api\Admin\InstagramPostController;
 use App\Http\Controllers\Api\Admin\PinterestPinController;
 use App\Http\Controllers\Api\Admin\ProductAssociationController;
 use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
@@ -227,6 +228,22 @@ Route::prefix('/admin')
         Route::get('/pinterest-pins/{pinterestPin}/download', [PinterestPinController::class, 'download'])->whereNumber('pinterestPin');
         Route::put('/pinterest-pins/{pinterestPin}', [PinterestPinController::class, 'update'])->whereNumber('pinterestPin');
         Route::delete('/pinterest-pins/{pinterestPin}', [PinterestPinController::class, 'destroy'])->whereNumber('pinterestPin');
+
+        // Instagram posts: carousels prepared here and posted by hand (Phase 1). No publishing routes exist.
+        Route::get('/instagram-posts/options', [InstagramPostController::class, 'options']);
+        Route::get('/instagram-posts', [InstagramPostController::class, 'index']);
+        Route::post('/instagram-posts', [InstagramPostController::class, 'store']);
+        Route::get('/instagram-posts/{instagramPost}', [InstagramPostController::class, 'show'])->whereNumber('instagramPost');
+        // The form is multipart (files), which PHP only parses on POST: the admin sends POST with _method=PUT.
+        Route::put('/instagram-posts/{instagramPost}', [InstagramPostController::class, 'update'])->whereNumber('instagramPost');
+        Route::delete('/instagram-posts/{instagramPost}', [InstagramPostController::class, 'destroy'])->whereNumber('instagramPost');
+        Route::post('/instagram-posts/{instagramPost}/mark-ready', [InstagramPostController::class, 'markReady'])->whereNumber('instagramPost');
+        Route::post('/instagram-posts/{instagramPost}/mark-posted', [InstagramPostController::class, 'markPosted'])->whereNumber('instagramPost');
+        Route::get('/instagram-posts/{instagramPost}/download', [InstagramPostController::class, 'download'])->whereNumber('instagramPost');
+        Route::get('/instagram-posts/{instagramPost}/images/{imageId}', [InstagramPostController::class, 'image'])->whereNumber(['instagramPost', 'imageId'])->name('admin.instagram-posts.image');
+        Route::get('/instagram-posts/{instagramPost}/images/{imageId}/thumb', [InstagramPostController::class, 'thumbnail'])->whereNumber(['instagramPost', 'imageId'])->name('admin.instagram-posts.image.thumb');
+        Route::post('/instagram-posts/{instagramPostId}/restore', [InstagramPostController::class, 'restore'])->whereNumber('instagramPostId');
+        Route::delete('/instagram-posts/{instagramPostId}/purge', [InstagramPostController::class, 'purge'])->whereNumber('instagramPostId');
 
         Route::get('/collection-groups', [CollectionGroupController::class, 'index']);
         Route::post('/collection-groups', [CollectionGroupController::class, 'store']);

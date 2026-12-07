@@ -37,6 +37,8 @@ const CONTENT = [
 const AFFILIATE = ['view_any_affiliate_report', 'view_any_affiliate_network'];
 // Core admin roles only: pins are prepared in the admin and posted by hand.
 const PINTEREST = ['view_any_pinterest_pin'];
+// Same audience as Pinterest Pins: carousels are prepared in the admin and posted by hand.
+const INSTAGRAM = ['view_any_instagram_post'];
 const SYSTEM = [
   'view_any_system_user',
   'view_any_role',
@@ -57,6 +59,7 @@ const CORE = [
   ...FINANCE,
   ...CONTENT,
   ...PINTEREST,
+  ...INSTAGRAM,
   ...AFFILIATE,
   ...SYSTEM,
 ];

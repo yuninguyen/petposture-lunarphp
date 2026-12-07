@@ -79,6 +79,7 @@ describe('admin navigation semantic authorization', () => {
       '/blog-categories',
       '/posts',
       '/pinterest-pins',
+      '/instagram-posts',
       '/comments',
       '/tags',
       '/seo-social',
@@ -157,6 +158,25 @@ describe('admin navigation semantic authorization', () => {
 
     for (const role of ['super_admin', 'admin', 'staff']) expect(pathsFor(role)).toContain('/pinterest-pins');
     for (const role of ['Content Writer', 'Product Manager', 'Order Manager', 'Support']) expect(pathsFor(role)).not.toContain('/pinterest-pins');
+  });
+
+  it('shows Instagram Posts right below Pinterest Pins, to the core admin roles only', () => {
+    const pathsFor = (role: string) => getVisibleNavigation(abilitiesFor([role])).flatMap((group) => group.items.map((item) => item.path));
+
+    for (const role of ['super_admin', 'admin', 'staff']) {
+      const paths = pathsFor(role);
+      expect(paths).toContain('/instagram-posts');
+      expect(paths.indexOf('/instagram-posts')).toBe(paths.indexOf('/pinterest-pins') + 1);
+    }
+    for (const role of ['Content Writer', 'Product Manager', 'Order Manager', 'Support']) expect(pathsFor(role)).not.toContain('/instagram-posts');
+  });
+
+  it('labels Instagram Posts in English and Vietnamese', () => {
+    const item = ADMIN_NAV_GROUPS.flatMap((group) => group.items).find((candidate) => candidate.path === '/instagram-posts');
+
+    expect(item?.labelKey).toBe('nav.instagram_posts');
+    expect((en as Record<string, string>)['nav.instagram_posts']).toBe('Instagram Posts');
+    expect((vi as Record<string, string>)['nav.instagram_posts']).toBe('Instagram Posts');
   });
 
   it('labels Pinterest Pins in English and Vietnamese', () => {

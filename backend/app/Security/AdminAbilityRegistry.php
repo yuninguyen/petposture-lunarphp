@@ -397,6 +397,17 @@ final class AdminAbilityRegistry
         'delete_pinterest_pin',
     ];
 
+    // 42. Instagram Posts (same audience as Pinterest Pins; carousels are prepared here and posted by hand)
+    public const INSTAGRAM_POSTS = [
+        'view_any_instagram_post',
+        'view_instagram_post',
+        'create_instagram_post',
+        'update_instagram_post',
+        'delete_instagram_post',
+        'restore_instagram_post',
+        'force_delete_instagram_post',
+    ];
+
     // =========================================================================
     // Domain Catalog (1 - 41 Ground Truth)
     // =========================================================================
@@ -743,6 +754,14 @@ final class AdminAbilityRegistry
                 'route_prefix' => 'pinterest-pins',
                 'access_type' => 'fast-path-only',
                 'abilities' => self::PINTEREST_PINS,
+                'allowed_roles' => ['super_admin', 'admin', 'staff'],
+            ],
+            42 => [
+                'id' => 42,
+                'key' => 'instagram-posts',
+                'route_prefix' => 'instagram-posts',
+                'access_type' => 'fast-path-only',
+                'abilities' => self::INSTAGRAM_POSTS,
                 'allowed_roles' => ['super_admin', 'admin', 'staff'],
             ],
         ];
