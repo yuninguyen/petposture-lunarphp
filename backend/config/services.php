@@ -142,4 +142,17 @@ return [
         'model' => env('GEMINI_MODEL'),
     ],
 
+    // Posting carousels to the owner's own Instagram professional account (Instagram API, Unified Login).
+    // The long-lived system-user token and the account id belong in .env only, never in the database or git.
+    'instagram' => [
+        'access_token' => env('INSTAGRAM_ACCESS_TOKEN'),
+        'account_id' => env('INSTAGRAM_ACCOUNT_ID'),
+        'api_base' => rtrim((string) env('INSTAGRAM_API_BASE', 'https://graph.facebook.com/v27.0'), '/'),
+        // Seconds between status checks and the most we wait for Meta to process one container.
+        'poll_interval' => (int) env('INSTAGRAM_POLL_INTERVAL', 2),
+        'publish_deadline' => (int) env('INSTAGRAM_PUBLISH_DEADLINE', 150),
+        // How long the link Meta fetches an image from stays valid.
+        'media_url_ttl_minutes' => 30,
+    ],
+
 ];
