@@ -6,6 +6,7 @@ import { Facebook, Instagram, Twitter, Youtube, Mail, Plus, Minus } from "lucide
 import Newsletter from "./Newsletter";
 import { useSettings } from "@/context/SettingsContext";
 import { TikTokIcon, PinterestIcon } from "@/lib/socialIcons";
+import { openCookieBanner } from "@/lib/cookieConsent";
 
 const shopBySolution = [
   "Feeding",
@@ -25,6 +26,7 @@ const legalLinks = [
   "Privacy Policy",
   "Terms and Conditions",
   "Cookie Policy",
+  "Cookie Settings",
   "Acceptable Use Policy",
   "Affiliate Disclosure",
   "Do Not Sell My Personal Information",
@@ -222,13 +224,24 @@ export default function Footer() {
                 <ul className="space-y-3 pb-4 lg:pb-0">
                   {legalLinks.map((link) => (
                     <li key={link}>
-                      <Link
-                        href={getLegalHref(link)}
-                        className="text-[16px] text-white/80 hover:text-secondary transition-colors flex items-center gap-2 group"
-                      >
-                        <span className="w-0 h-[1px] bg-secondary transition-all group-hover:w-3" />
-                        {link}
-                      </Link>
+                      {link === "Cookie Settings" ? (
+                        <button
+                          type="button"
+                          onClick={openCookieBanner}
+                          className="text-[16px] text-white/80 hover:text-secondary transition-colors flex items-center gap-2 group text-left"
+                        >
+                          <span className="w-0 h-[1px] bg-secondary transition-all group-hover:w-3" />
+                          {link}
+                        </button>
+                      ) : (
+                        <Link
+                          href={getLegalHref(link)}
+                          className="text-[16px] text-white/80 hover:text-secondary transition-colors flex items-center gap-2 group"
+                        >
+                          <span className="w-0 h-[1px] bg-secondary transition-all group-hover:w-3" />
+                          {link}
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>
