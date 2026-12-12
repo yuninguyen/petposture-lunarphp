@@ -8,7 +8,7 @@ import { OPEN_BANNER_EVENT, getConsent, hasGpcSignal, saveConsent } from "@/lib/
 
 // White-on-orange is only 2.9:1, so buttons stay slate with white text and turn orange with near-black text on hover.
 const buttonBase =
-    "flex-1 min-h-[48px] px-5 rounded-[10px] border-2 text-[14px] font-bold uppercase tracking-[0.04em] transition-colors duration-[250ms] hover:bg-secondary hover:border-secondary hover:text-ink";
+    "flex-1 min-h-[48px] px-5 rounded-[4px] border-2 text-[14px] font-bold uppercase tracking-[0.04em] transition-colors duration-[250ms] hover:bg-secondary hover:border-secondary hover:text-ink";
 const solidButton = `${buttonBase} border-primary bg-primary text-white`;
 const outlineButton = `${buttonBase} border-primary bg-white text-primary-dark`;
 
@@ -61,7 +61,7 @@ export function CookieBanner() {
                         role="dialog"
                         aria-labelledby="cookie-banner-title"
                         aria-describedby="cookie-banner-desc"
-                        className="fixed z-[60] bottom-0 inset-x-0 sm:bottom-4 sm:inset-x-4 sm:mx-auto sm:max-w-[760px] rounded-t-[18px] sm:rounded-[14px] border border-[#E6D6C9] border-t-[5px] border-t-secondary bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5 shadow-[0_12px_40px_rgba(43,52,59,0.28)]"
+                        className="fixed z-[60] bottom-0 inset-x-0 sm:bottom-4 sm:inset-x-4 sm:mx-auto sm:max-w-[760px] rounded-t-[10px] sm:rounded-[6px] border border-[#E6D6C9] border-t-[5px] border-t-secondary bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5 shadow-[0_12px_40px_rgba(43,52,59,0.28)]"
                     >
                         <h2
                             id="cookie-banner-title"

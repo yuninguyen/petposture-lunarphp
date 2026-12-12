@@ -16,7 +16,7 @@ type CookieConsentModalProps = {
 
 // White-on-orange is only 2.9:1, so buttons stay slate with white text and turn orange with near-black text on hover.
 const solidButton =
-    "flex-1 min-h-[48px] px-5 rounded-[10px] border-2 border-primary bg-primary text-white text-[14px] font-bold uppercase tracking-[0.04em] transition-colors duration-[250ms] hover:bg-secondary hover:border-secondary hover:text-ink";
+    "flex-1 min-h-[48px] px-5 rounded-[4px] border-2 border-primary bg-primary text-white text-[14px] font-bold uppercase tracking-[0.04em] transition-colors duration-[250ms] hover:bg-secondary hover:border-secondary hover:text-ink";
 
 export function CookieConsentModal({ open, initialAnalytics, onClose, onSave }: CookieConsentModalProps) {
     const [analytics, setAnalytics] = useState(initialAnalytics);
@@ -45,7 +45,7 @@ export function CookieConsentModal({ open, initialAnalytics, onClose, onSave }: 
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 24 }}
                         transition={{ duration: 0.2 }}
-                        className="w-full sm:max-w-[560px] max-h-[88vh] overflow-y-auto rounded-t-[18px] sm:rounded-2xl border-t-[5px] border-secondary bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 shadow-2xl"
+                        className="w-full sm:max-w-[560px] max-h-[88vh] overflow-y-auto rounded-t-[10px] sm:rounded-[6px] border-t-[5px] border-secondary bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                         role="dialog"
                         aria-modal="true"
@@ -73,7 +73,7 @@ export function CookieConsentModal({ open, initialAnalytics, onClose, onSave }: 
                         </p>
 
                         <div className="mt-4 space-y-4">
-                            <div className="rounded-xl border border-[#E6D6C9] bg-secondary-light p-4">
+                            <div className="rounded-[6px] border border-[#E6D6C9] bg-secondary-light p-4">
                                 <div className="flex items-center justify-between gap-3">
                                     <h3 className="text-[16px] font-bold text-primary-dark">Essential</h3>
                                     <span className="whitespace-nowrap rounded-full border border-primary bg-white px-3 py-1 text-[13px] font-bold text-primary-dark">
@@ -85,7 +85,7 @@ export function CookieConsentModal({ open, initialAnalytics, onClose, onSave }: 
                                 </p>
                             </div>
 
-                            <div className="rounded-xl border border-[#E6D6C9] bg-secondary-light p-4">
+                            <div className="rounded-[6px] border border-[#E6D6C9] bg-secondary-light p-4">
                                 <div className="flex items-center justify-between gap-3">
                                     <h3 id="cookie-analytics-label" className="text-[16px] font-bold text-primary-dark">
                                         Analytics
