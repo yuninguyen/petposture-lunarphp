@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { CookieConsentModal } from "./CookieConsentModal";
-import { getConsent, hasGpcSignal, saveConsent } from "@/lib/cookieConsent";
+import { CookieConsentModal, type ConsentMethod } from "./CookieConsentModal";
+import { OPEN_BANNER_EVENT, getConsent, hasGpcSignal, saveConsent } from "@/lib/cookieConsent";
+
+// White-on-orange is only 2.9:1, so buttons stay slate with white text and turn orange with near-black text on hover.
+const buttonBase =
+    "flex-1 min-h-[48px] px-5 rounded-[10px] border-2 text-[14px] font-bold uppercase tracking-[0.04em] transition-colors duration-[250ms] hover:bg-secondary hover:border-secondary hover:text-ink";
+const solidButton = `${buttonBase} border-primary bg-primary text-white`;
+const outlineButton = `${buttonBase} border-primary bg-white text-primary-dark`;
 
 export function CookieBanner() {
     const [visible, setVisible] = useState(false);
-    const [modalOpen, setModalOpen] = useState(false);
+    const [modal, setModal] = useState({ open: false, analytics: false, key: 0 });
+    const titleRef = useRef<HTMLHeadingElement>(null);
 
     useEffect(() => {
         if (getConsent()) return;
@@ -22,60 +29,82 @@ export function CookieBanner() {
         setVisible(true);
     }, []);
 
-    const acceptAll = () => {
-        saveConsent({ analytics: true, method: "accept_all" });
+    // Footer "Cookie Settings" asks for the banner again so a choice can be changed or withdrawn.
+    useEffect(() => {
+        const reopen = () => {
+            setVisible(true);
+            setTimeout(() => titleRef.current?.focus(), 0);
+        };
+        window.addEventListener(OPEN_BANNER_EVENT, reopen);
+        return () => window.removeEventListener(OPEN_BANNER_EVENT, reopen);
+    }, []);
+
+    const choose = (analytics: boolean, method: ConsentMethod) => {
+        saveConsent({ analytics, method });
+        setModal((s) => ({ ...s, open: false }));
         setVisible(false);
     };
 
-    const savePreferences = (analytics: boolean) => {
-        saveConsent({ analytics, method: "customize" });
-        setModalOpen(false);
-        setVisible(false);
-    };
+    const openCustomize = () =>
+        setModal((s) => ({ open: true, analytics: getConsent()?.analytics ?? false, key: s.key + 1 }));
+    const closeCustomize = useCallback(() => setModal((s) => ({ ...s, open: false })), []);
 
     return (
         <>
             <AnimatePresence>
                 {visible && (
-                    <motion.div
+                    <motion.section
                         initial={{ y: 80, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: 80, opacity: 0 }}
                         transition={{ duration: 0.3 }}
-                        className="fixed bottom-0 left-0 right-0 z-[60] bg-[#1a2128] text-white border-t border-white/10 px-4 py-3 md:px-8"
+                        role="dialog"
+                        aria-labelledby="cookie-banner-title"
+                        aria-describedby="cookie-banner-desc"
+                        className="fixed z-[60] bottom-0 inset-x-0 sm:bottom-4 sm:inset-x-4 sm:mx-auto sm:max-w-[760px] rounded-t-[18px] sm:rounded-[14px] border border-[#E6D6C9] border-t-[5px] border-t-secondary bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5 shadow-[0_12px_40px_rgba(43,52,59,0.28)]"
                     >
-                        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center gap-3 sm:gap-6">
-                            <p className="text-[13px] sm:text-[14px] text-white/70 leading-snug flex-1 text-center sm:text-left">
-                                We use cookies to understand how you use our site. See our{" "}
-                                <Link href="/cookie-policy" className="text-secondary underline underline-offset-2 hover:text-secondary-light">
-                                    Cookie Policy
-                                </Link>
-                                .
-                            </p>
-                            <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
-                                <button
-                                    onClick={() => setModalOpen(true)}
-                                    className="bg-transparent border border-white/20 hover:border-white/40 text-white text-[13px] font-bold uppercase tracking-wide px-4 py-2.5 rounded-[3px] transition-colors"
-                                >
-                                    Customize
-                                </button>
-                                <button
-                                    onClick={acceptAll}
-                                    className="bg-white hover:bg-white/90 text-[#1a2128] text-[13px] font-bold uppercase tracking-wide px-4 py-2.5 rounded-[3px] transition-colors"
-                                >
-                                    Accept All
-                                </button>
-                            </div>
+                        <h2
+                            id="cookie-banner-title"
+                            ref={titleRef}
+                            tabIndex={-1}
+                            className="mb-1.5 text-[19px] font-bold text-primary-dark outline-none"
+                        >
+                            Your cookie choices
+                        </h2>
+                        <p id="cookie-banner-desc" className="mb-4 text-[15px] leading-snug text-primary">
+                            We use essential cookies to remember your choice. With your permission, we also use Google Analytics
+                            to see which articles are useful. You can change this any time via “Cookie Settings” in the footer.
+                        </p>
+                        <div className="flex flex-col gap-2.5 sm:flex-row">
+                            <button onClick={() => choose(true, "accept_all")} className={solidButton}>
+                                Accept all
+                            </button>
+                            <button onClick={() => choose(false, "reject_all")} className={solidButton}>
+                                Reject non-essential
+                            </button>
+                            <button onClick={openCustomize} className={outlineButton}>
+                                Customize
+                            </button>
                         </div>
-                    </motion.div>
+                        <p className="mt-3 text-[13px] text-primary">
+                            <Link href="/cookie-policy" className="underline underline-offset-2">
+                                Cookie Policy
+                            </Link>
+                            {" · "}
+                            <Link href="/privacy-policy" className="underline underline-offset-2">
+                                Privacy Policy
+                            </Link>
+                        </p>
+                    </motion.section>
                 )}
             </AnimatePresence>
 
             <CookieConsentModal
-                open={modalOpen}
-                initialAnalytics={false}
-                onClose={() => setModalOpen(false)}
-                onSave={savePreferences}
+                key={modal.key}
+                open={modal.open}
+                initialAnalytics={modal.analytics}
+                onClose={closeCustomize}
+                onSave={choose}
             />
         </>
     );

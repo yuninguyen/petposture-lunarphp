@@ -14,12 +14,17 @@ export function GoogleAnalytics({ measurementId }: { measurementId: string }) {
     const [allowed, setAllowed] = useState(false);
 
     useEffect(() => {
-        const check = () => setAllowed(getConsent()?.analytics === true);
+        const check = () => {
+            const ok = getConsent()?.analytics === true;
+            // Google's documented opt-out switch: once consent is withdrawn, an already-loaded gtag stops sending hits.
+            (window as unknown as Record<string, unknown>)[`ga-disable-${measurementId}`] = !ok;
+            setAllowed(ok);
+        };
 
         check();
         window.addEventListener(CONSENT_CHANGED_EVENT, check);
         return () => window.removeEventListener(CONSENT_CHANGED_EVENT, check);
-    }, []);
+    }, [measurementId]);
 
     if (!allowed) return null;
 
