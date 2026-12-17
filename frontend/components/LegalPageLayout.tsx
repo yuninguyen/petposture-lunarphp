@@ -40,6 +40,13 @@ function useTableOfContents(html: string) {
     }, [html]);
 }
 
+// Stable anchors that external links (e.g. the footer's "Do Not Sell" link) rely on.
+// Heading ids are generated from the heading text, which editors can reword, so
+// these aliases are matched on the heading text and emitted as an extra anchor.
+const ANCHOR_ALIASES: { id: string; match: RegExp }[] = [
+    { id: 'us-state-rights', match: /us state privacy rights/i },
+];
+
 function annotateHeadingsWithIds(html: string): string {
     const seen = new Map<string, number>();
 
@@ -49,7 +56,9 @@ function annotateHeadingsWithIds(html: string): string {
         const count = seen.get(base) ?? 0;
         seen.set(base, count + 1);
         const id = count ? `${base}-${count}` : base;
-        return `<h2${attrs} id="${id}">${inner}</h2>`;
+        const alias = ANCHOR_ALIASES.find((a) => a.match.test(title));
+        const anchor = alias ? `<span id="${alias.id}"></span>` : '';
+        return `<h2${attrs} id="${id}">${anchor}${inner}</h2>`;
     });
 }
 
