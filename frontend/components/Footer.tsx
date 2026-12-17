@@ -29,6 +29,7 @@ const legalLinks = [
   "Cookie Settings",
   "Acceptable Use Policy",
   "Affiliate Disclosure",
+  "Disclaimer",
   "Do Not Sell My Personal Information",
 ];
 const bottomBarLegalLinks = [
@@ -55,6 +56,7 @@ const getLegalHref = (link: string) => {
     case "Cookie Policy": return "/cookie-policy";
     case "Acceptable Use Policy": return "/acceptable-use-policy";
     case "Affiliate Disclosure": return "/affiliate-disclosure";
+    case "Disclaimer": return "/disclaimer";
     case "Do Not Sell My Personal Information": return "/privacy-policy#us-state-rights";
     default: return "#";
   }

@@ -108,6 +108,14 @@ describe('site footer', () => {
         expect(html).toContain('href="/faqs"');
         expect(html).toContain('href="/privacy-policy"');
         expect(html).toContain('href="/affiliate-disclosure"');
+        expect(html).toContain('href="/disclaimer"');
+    });
+
+    it('lists Disclaimer between Affiliate Disclosure and Do Not Sell in the Legal column', () => {
+        const order = ['Affiliate Disclosure', 'Disclaimer', 'Do Not Sell My Personal Information'].map((label) => html.indexOf(label));
+
+        expect(order.every((index) => index >= 0)).toBe(true);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
     });
 });
 
