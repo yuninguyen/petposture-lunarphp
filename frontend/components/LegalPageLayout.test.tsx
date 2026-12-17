@@ -22,3 +22,21 @@ describe('LegalPageLayout anchors', () => {
         expect(render('<h2>6. Cookies</h2>')).not.toContain('us-state-rights"></span>');
     });
 });
+
+describe('LegalPageLayout text column', () => {
+    const columnClass = (html: string) => html.match(/class="(flex-1 [^"]*max-w-\[800px\][^"]*)"/)?.[1] ?? '';
+
+    it('centers the column when the page has no table of contents', () => {
+        const html = render('<p>No headings here.</p>');
+
+        expect(html).not.toContain('Table of Contents');
+        expect(columnClass(html).split(' ')).toEqual(expect.arrayContaining(['w-full', 'mx-auto', 'max-w-[800px]']));
+    });
+
+    it('leaves the column alone next to the table of contents', () => {
+        const html = render('<h2>1. Who we are</h2><p>x</p>');
+
+        expect(html).toContain('Table of Contents');
+        expect(columnClass(html)).toBe('flex-1 max-w-[800px]');
+    });
+});
