@@ -45,7 +45,7 @@ test('sitemap lists the breed and solution guides and no hidden shop page', asyn
     for (const path of ['/shipping-policy', '/return-refund-policy', '/returns']) {
         assert.ok(!urls.has(`https://petposture.test${path}`), `sitemap must not list ${path}`);
     }
-    for (const path of ['/privacy-policy', '/terms-and-conditions', '/cookie-policy', '/acceptable-use-policy', '/affiliate-disclosure']) {
+    for (const path of ['/privacy-policy', '/terms-and-conditions', '/cookie-policy', '/acceptable-use-policy', '/affiliate-disclosure', '/disclaimer']) {
         assert.ok(urls.has(`https://petposture.test${path}`), `sitemap should still list ${path}`);
     }
 });
