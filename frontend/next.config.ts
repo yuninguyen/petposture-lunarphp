@@ -27,6 +27,17 @@ const nextConfig: NextConfig = {
       { source: '/shop/breeds/bulldog', destination: '/shop/breeds/english-bulldog', permanent: true },
       { source: '/shop/breeds/bulldogs', destination: '/shop/breeds/english-bulldog', permanent: true },
       { source: '/shop/breeds/english-bulldogs', destination: '/shop/breeds/english-bulldog', permanent: true },
+      // Old blog slugs that Google indexed. `statusCode` because `permanent: true` sends 308.
+      {
+        source: '/blog/best-slow-feeder-for-french-bulldog',
+        destination: '/blog/best-slow-feeder-for-french-bulldogs',
+        statusCode: 301,
+      },
+      {
+        source: '/blog/tilted-bowl-vs-slow-feeder-for-french-bulldog',
+        destination: '/blog/tilted-bowl-vs-slow-feeder-french-bulldog',
+        statusCode: 301,
+      },
     ];
   },
   images: {
