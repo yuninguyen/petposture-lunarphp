@@ -33,6 +33,7 @@ import { formatDate } from '@/lib/date';
 import { SITE_URL } from '@/lib/site';
 import { TikTokIcon, PinterestIcon } from '@/lib/socialIcons';
 import { sanitizeRichHtml } from '@/lib/sanitize-rich-html';
+import { markArticleLead } from '@/lib/article-lead';
 
 const fadeUp = {
     initial: { opacity: 0, y: 20 },
@@ -85,7 +86,7 @@ export default function BlogPostPage({ post, recentPosts, picks = [] }: BlogPost
         [sanitizedContent]
     );
     const contentHtml = React.useMemo(
-        () => withResponsiveTables(contentWithToc),
+        () => markArticleLead(withResponsiveTables(contentWithToc)),
         [contentWithToc]
     );
 
@@ -223,7 +224,7 @@ export default function BlogPostPage({ post, recentPosts, picks = [] }: BlogPost
                         ) : null}
 
                         <article
-                            className="rich-content prose prose-zinc max-w-none text-primary text-[17px] md:text-[18px] leading-[1.8] font-medium [&>p:first-of-type]:first-letter:text-5xl [&>p:first-of-type]:first-letter:font-bold [&>p:first-of-type]:first-letter:text-rust [&>p:first-of-type]:first-letter:mr-3 [&>p:first-of-type]:first-letter:float-left [&>*+*]:mt-8 [&_h2]:text-[28px] [&_h2]:md:text-[32px] [&_h2]:font-bold [&_h2]:text-primary [&_h2]:mt-12 [&_h2]:mb-6 [&_blockquote]:border-l-4 [&_blockquote]:border-secondary [&_blockquote]:pl-8 [&_blockquote]:py-4 [&_blockquote]:bg-secondary-light [&_blockquote]:rounded-r-xl [&_blockquote]:italic [&_blockquote]:text-[22px] [&_blockquote]:text-primary [&_blockquote]:font-semibold [&_blockquote]:not-italic"
+                            className="rich-content prose prose-zinc max-w-none text-primary text-[17px] md:text-[18px] leading-[1.8] font-medium [&>p:first-of-type:not(.affiliate-disclosure)]:first-letter:text-5xl [&>p:first-of-type:not(.affiliate-disclosure)]:first-letter:font-bold [&>p:first-of-type:not(.affiliate-disclosure)]:first-letter:text-rust [&>p:first-of-type:not(.affiliate-disclosure)]:first-letter:mr-3 [&>p:first-of-type:not(.affiliate-disclosure)]:first-letter:float-left [&>p.article-lead]:first-letter:text-5xl [&>p.article-lead]:first-letter:font-bold [&>p.article-lead]:first-letter:text-rust [&>p.article-lead]:first-letter:mr-3 [&>p.article-lead]:first-letter:float-left [&>*+*]:mt-8 [&_h2]:text-[28px] [&_h2]:md:text-[32px] [&_h2]:font-bold [&_h2]:text-primary [&_h2]:mt-12 [&_h2]:mb-6 [&_blockquote]:border-l-4 [&_blockquote]:border-secondary [&_blockquote]:pl-8 [&_blockquote]:py-4 [&_blockquote]:bg-secondary-light [&_blockquote]:rounded-r-xl [&_blockquote]:italic [&_blockquote]:text-[22px] [&_blockquote]:text-primary [&_blockquote]:font-semibold [&_blockquote]:not-italic"
                             dangerouslySetInnerHTML={{ __html: contentHtml }}
                         />
 
