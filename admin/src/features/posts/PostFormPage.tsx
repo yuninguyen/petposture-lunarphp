@@ -679,6 +679,31 @@ export function PostFormPage() {
             </div>
 
             <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">{t('posts.form_label_featured_image')}</label>
+              <Controller
+                name="featured_media_id"
+                control={control}
+                render={({ field }) => {
+                  const mediaUrl = field.value && mediaLibrary
+                    ? mediaLibrary.find(m => m.id === field.value)?.url ?? existingPost?.featured_image
+                    : existingPost?.featured_image;
+
+                  return (
+                    <MediaPicker
+                      context="blog"
+                      value={field.value ? { id: field.value, url: mediaUrl ?? '' } : null}
+                      onChange={(media) => field.onChange(media?.id ?? null)}
+                    />
+                  );
+                }}
+              />
+              <div className="mt-3">
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_featured_image_alt')}</label>
+                <Input {...register('featured_image_alt')} maxLength={255} />
+              </div>
+            </div>
+
+            <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_breeds')}</label>
               <Controller
                 name="breeds"
@@ -801,31 +826,6 @@ export function PostFormPage() {
                 <RelatedProductsField options={pickOptions} value={field.value ?? []} onChange={field.onChange} ready={pickOptionsReady} />
               )}
             />
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">{t('posts.form_label_featured_image')}</label>
-              <Controller
-                name="featured_media_id"
-                control={control}
-                render={({ field }) => {
-                  const mediaUrl = field.value && mediaLibrary
-                    ? mediaLibrary.find(m => m.id === field.value)?.url ?? existingPost?.featured_image
-                    : existingPost?.featured_image;
-
-                  return (
-                    <MediaPicker
-                      context="blog"
-                      value={field.value ? { id: field.value, url: mediaUrl ?? '' } : null}
-                      onChange={(media) => field.onChange(media?.id ?? null)}
-                    />
-                  );
-                }}
-              />
-              <div className="mt-3">
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_featured_image_alt')}</label>
-                <Input {...register('featured_image_alt')} maxLength={255} />
-              </div>
-            </div>
             </Card>
           </div>
         </div>
