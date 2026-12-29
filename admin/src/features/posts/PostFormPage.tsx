@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PostChecklistCard } from './PostChecklistCard';
 import { easternReadout } from './postChecklist';
@@ -123,6 +123,15 @@ interface PostDetail {
   } | null;
 }
 
+// Tailwind's `sm` breakpoint, the same one the form header switches on.
+const PHONE_QUERY = '(max-width: 639.98px)';
+
+function subscribeToPhoneQuery(onChange: () => void): () => void {
+  const mql = window.matchMedia(PHONE_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -137,6 +146,7 @@ export function PostFormPage() {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isPhone = useSyncExternalStore(subscribeToPhoneQuery, () => window.matchMedia(PHONE_QUERY).matches);
 
   const { data: categories } = useBlogCategoryOptions();
 
@@ -447,32 +457,42 @@ export function PostFormPage() {
     });
   }
 
+  // Phone layout: two equal buttons under the save button, tall enough for a label wrapped onto two lines.
+  const secondRowClassName = 'max-sm:min-h-11 max-sm:flex-1 max-sm:basis-0 max-sm:px-2 max-sm:py-1 max-sm:text-center max-sm:leading-4 max-sm:[&>svg]:shrink-0';
+
+  const previewButton = isEdit && (
+    <Button
+      key="preview"
+      type="button"
+      variant="secondary"
+      className={secondRowClassName}
+      disabled={previewMutation.isPending}
+      onClick={handlePreview}
+    >
+      <EyeIcon className="h-4 w-4" />
+      {previewMutation.isPending ? t('posts.form_button_preview_loading') : t('posts.form_button_preview')}
+    </Button>
+  );
+  const deleteButton = isEdit && (
+    <Button key="delete" type="button" variant="danger" className={secondRowClassName} onClick={handleDeletePost}>
+      <TrashIcon className="h-4 w-4" />
+      {t('posts.action_delete')}
+    </Button>
+  );
+  const saveButton = (
+    <Button key="save" type="submit" variant="primary" className={isEdit ? 'max-sm:min-h-11 max-sm:w-full max-sm:whitespace-nowrap' : undefined} disabled={isSubmitting}>
+      {t(saveButtonLabelKey(selectedStatus, isSubmitting))}
+    </Button>
+  );
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
         <h1 className="text-lg font-bold text-ink">{isEdit ? t('posts.form_title_edit') : t('posts.form_title_new')}</h1>
-        <div className="flex items-center gap-2">
-          {isEdit && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={previewMutation.isPending}
-              onClick={handlePreview}
-            >
-              <EyeIcon className="h-4 w-4" />
-              {previewMutation.isPending ? t('posts.form_button_preview_loading') : t('posts.form_button_preview')}
-            </Button>
-          )}
-          {isEdit && (
-            <Button type="button" variant="danger" onClick={handleDeletePost}>
-              <TrashIcon className="h-4 w-4" />
-              {t('posts.action_delete')}
-            </Button>
-          )}
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
-            {t(saveButtonLabelKey(selectedStatus, isSubmitting))}
-          </Button>
+        <div className={isEdit ? 'flex items-center gap-2 max-sm:w-full max-sm:flex-wrap max-sm:items-stretch max-sm:gap-2.5' : 'flex items-center gap-2'}>
+          {/* One set of buttons, reordered on phones so that focus order matches what is on screen. */}
+          {isPhone ? [saveButton, previewButton, deleteButton] : [previewButton, deleteButton, saveButton]}
         </div>
       </div>
 
@@ -551,6 +571,34 @@ export function PostFormPage() {
             <h3 className="text-lg font-semibold text-slate-800">{t('posts.section_settings')}</h3>
 
             <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_status')}</label>
+              <div className="relative">
+                <select {...register('status')} className="appearance-none w-full px-3 py-2 pr-8 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-colors cursor-pointer shadow-sm">
+                  <option value="draft">{t('posts.status_draft')}</option>
+                  <option value="scheduled">{t('posts.status_scheduled')}</option>
+                  <option value="published">{t('posts.status_published')}</option>
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_published_at')}</label>
+              <input
+                type="datetime-local"
+                {...register('published_at')}
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
+              />
+              {easternReadout(publishedAtValue) && <p className="mt-1 text-xs font-medium text-slate-700" data-testid="published-at-readout">{t('posts.form_readout_published_at', { time: easternReadout(publishedAtValue) })}</p>}
+              {selectedStatus === 'scheduled' && <p className="mt-1 text-xs text-slate-500">{t('posts.form_hint_scheduled')}</p>}
+              {errors.published_at?.message && <p className="mt-1 text-xs text-red-600">{String(errors.published_at.message)}</p>}
+            </div>
+
+            <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_category')}</label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -627,6 +675,31 @@ export function PostFormPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
                   </svg>
                 </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">{t('posts.form_label_featured_image')}</label>
+              <Controller
+                name="featured_media_id"
+                control={control}
+                render={({ field }) => {
+                  const mediaUrl = field.value && mediaLibrary
+                    ? mediaLibrary.find(m => m.id === field.value)?.url ?? existingPost?.featured_image
+                    : existingPost?.featured_image;
+
+                  return (
+                    <MediaPicker
+                      context="blog"
+                      value={field.value ? { id: field.value, url: mediaUrl ?? '' } : null}
+                      onChange={(media) => field.onChange(media?.id ?? null)}
+                    />
+                  );
+                }}
+              />
+              <div className="mt-3">
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_featured_image_alt')}</label>
+                <Input {...register('featured_image_alt')} maxLength={255} />
               </div>
             </div>
 
@@ -753,59 +826,6 @@ export function PostFormPage() {
                 <RelatedProductsField options={pickOptions} value={field.value ?? []} onChange={field.onChange} ready={pickOptionsReady} />
               )}
             />
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">{t('posts.form_label_featured_image')}</label>
-              <Controller
-                name="featured_media_id"
-                control={control}
-                render={({ field }) => {
-                  const mediaUrl = field.value && mediaLibrary
-                    ? mediaLibrary.find(m => m.id === field.value)?.url ?? existingPost?.featured_image
-                    : existingPost?.featured_image;
-
-                  return (
-                    <MediaPicker
-                      context="blog"
-                      value={field.value ? { id: field.value, url: mediaUrl ?? '' } : null}
-                      onChange={(media) => field.onChange(media?.id ?? null)}
-                    />
-                  );
-                }}
-              />
-              <div className="mt-3">
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_featured_image_alt')}</label>
-                <Input {...register('featured_image_alt')} maxLength={255} />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_status')}</label>
-              <div className="relative">
-                <select {...register('status')} className="appearance-none w-full px-3 py-2 pr-8 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-colors cursor-pointer shadow-sm">
-                  <option value="draft">{t('posts.status_draft')}</option>
-                  <option value="scheduled">{t('posts.status_scheduled')}</option>
-                  <option value="published">{t('posts.status_published')}</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">{t('posts.form_label_published_at')}</label>
-              <input
-                type="datetime-local"
-                {...register('published_at')}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
-              />
-              {easternReadout(publishedAtValue) && <p className="mt-1 text-xs font-medium text-slate-700" data-testid="published-at-readout">{t('posts.form_readout_published_at', { time: easternReadout(publishedAtValue) })}</p>}
-              {selectedStatus === 'scheduled' && <p className="mt-1 text-xs text-slate-500">{t('posts.form_hint_scheduled')}</p>}
-              {errors.published_at?.message && <p className="mt-1 text-xs text-red-600">{String(errors.published_at.message)}</p>}
-            </div>
             </Card>
           </div>
         </div>
