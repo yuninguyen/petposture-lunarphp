@@ -185,7 +185,7 @@ export function SeoSettingsSection({ control, register, setValue, getValues, tit
         )}
 
         <div>
-          <div className="flex gap-1 border-b border-gray-300">
+          <div className="flex flex-wrap gap-1 border-b border-gray-300">
             <button type="button" onClick={() => setTab('google')} className={tabClass(tab === 'google')}>
               {t('posts.seo.subsection_google')}
             </button>
